@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftData
 import SwiftUI
 import TripCore
@@ -12,24 +11,60 @@ struct ProfileScreen: View {
     @Query private var wishes: [WishlistItem]
 
     @State private var name = ""
-    @State private var photoItem: PhotosPickerItem?
+    @State private var editingAvatar = false
     @State private var confirmSignOut = false
 
     var body: some View {
         let profile = app.profile
         Form {
             Section {
-                VStack(spacing: 10) {
-                    AvatarView(profile: profile, size: 104)
+                VStack(spacing: 0) {
+                    Button {
+                        editingAvatar = true
+                    } label: {
+                        AvatarView(profile: profile, size: 104)
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Theme.onAccent)
+                                    .frame(width: 32, height: 32)
+                                    .background(Theme.accent, in: Circle())
+                                    .overlay { Circle().strokeBorder(Theme.background, lineWidth: 3) }
+                                    .offset(x: 2, y: 2)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Profil resmi")
+                    .accessibilityHint("Değiştirmek için düzenleyiciyi açar")
+                    .accessibilityIdentifier("profile.avatar")
+
+                    Button {
+                        editingAvatar = true
+                    } label: {
+                        Text("Profil resmini düzenle")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .padding(.horizontal, 12)
+                            .contentShape(Rectangle())
+                    }
+                    .tint(Theme.accentText)
+                    .padding(.top, 2)
+                    .accessibilityIdentifier("profile.editAvatar")
+
                     Text(profile?.name ?? "")
                         .font(.placeTitle)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 4)
                     if let created = profile?.createdAt {
                         Text("Katılım: \(Format.monthYear(created))")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .padding(.top, 2)
                     }
                     travelerCard
-                        .padding(.top, 8)
+                        .padding(.top, 18)
                 }
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
@@ -44,65 +79,14 @@ struct ProfileScreen: View {
             }
 
             Section {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 10) {
-                    emojiChoice(nil)
-                    ForEach(UserProfile.emojiChoices, id: \.self) { emojiChoice($0) }
-                }
-                .padding(.vertical, 4)
-                HStack(spacing: 10) {
-                    ForEach(Theme.avatarGradients.indices, id: \.self) { i in
-                        Button {
-                            update { $0.colorIndex = i }
-                        } label: {
-                            Circle()
-                                .fill(Theme.avatarGradient(i))
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    if profile?.colorIndex == i {
-                                        Image(systemName: "checkmark")
-                                            .font(.caption.weight(.bold))
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Renk \(i + 1)")
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 2)
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label {
-                        Text(profile?.photoFile == nil ? "Fotoğraf seç" : "Fotoğrafı değiştir")
-                    } icon: {
-                        SettingsIcon(systemImage: "photo.fill", tint: Theme.IconTint.sage)
-                    }
-                }
-                if profile?.photoFile != nil {
-                    Button("Fotoğrafı kaldır", role: .destructive) {
-                        ProfilePhotoStore.delete(named: profile?.photoFile)
-                        update { $0.photoFile = nil }
-                    }
-                }
-            } header: {
-                Text("Profil resmi")
-            } footer: {
-                Text("Fotoğraf seçmezsen emoji ya da baş harflerin görünür.")
-            }
-
-            Section {
                 Button(role: .destructive) {
                     confirmSignOut = true
                 } label: {
-                    Label {
-                        Text("Çıkış yap")
-                    } icon: {
-                        SettingsIcon(systemImage: "rectangle.portrait.and.arrow.right", tint: Theme.IconTint.rose)
-                    }
+                    SettingsRow(title: "Çıkış yap", icon: "rectangle.portrait.and.arrow.right", tint: Theme.IconTint.rose)
                 }
                 .accessibilityIdentifier("profile.signOut")
             } footer: {
-                Text("Hesabın bu cihazda tutulur. Çıkış yapınca gezilerin, haritan ve gitmek istediğin yerler silinmez.")
+                Text("Hesabın bu cihazda tutulur. Çıkış yapınca gezilerin, haritan ve hedeflerin silinmez.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -116,9 +100,10 @@ struct ProfileScreen: View {
             let trimmed = new.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty { update { $0.name = trimmed } }
         }
-        .onChange(of: photoItem) { _, item in
-            guard let item else { return }
-            Task { await setPhoto(item) }
+        .sheet(isPresented: $editingAvatar) {
+            if let profile {
+                AvatarEditorSheet(profile: profile)
+            }
         }
         .confirmationDialog("Çıkış yapılsın mı?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Çıkış yap", role: .destructive) { app.signOut() }
@@ -136,7 +121,7 @@ struct ProfileScreen: View {
         let countries = store.pack("world").map {
             ProgressCalculator.effectiveVisited(in: $0, marks: refs, allPacks: store.packs).count
         } ?? 0
-        // Top-aligned so the numbers stay on one line when a label wraps ("gitmek istediğin yer").
+        // Top-aligned so the numbers stay on one line if a label wraps at large text sizes.
         return HStack(alignment: .top, spacing: 0) {
             stat(provinces, "il")
             Divider().frame(height: 34).padding(.top, 6)
@@ -144,7 +129,7 @@ struct ProfileScreen: View {
             Divider().frame(height: 34).padding(.top, 6)
             stat(trips.count, "gezi")
             Divider().frame(height: 34).padding(.top, 6)
-            stat(wishes.count, "gitmek istediğin yer")
+            stat(wishes.count, "hedef")
         }
         .padding(.vertical, 14)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -164,41 +149,9 @@ struct ProfileScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func emojiChoice(_ value: String?) -> some View {
-        let selected = app.profile?.emoji == value
-        return Button {
-            update { $0.emoji = value }
-        } label: {
-            Group {
-                if let value {
-                    Text(value).font(.title3)
-                } else {
-                    Text(app.profile?.initials ?? "Aa")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(.primary)
-                }
-            }
-            .frame(width: 40, height: 40)
-            .background(Theme.placeholder, in: Circle())
-            .overlay { Circle().strokeBorder(selected ? Theme.accent : .clear, lineWidth: 2.5) }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(value ?? "Baş harfler")
-    }
-
     private func update(_ change: (inout UserProfile) -> Void) {
         guard var profile = app.profile else { return }
         change(&profile)
         if profile != app.profile { app.profile = profile }
-    }
-
-    private func setPhoto(_ item: PhotosPickerItem) async {
-        defer { photoItem = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let image = UIImage(data: data),
-              let file = ProfilePhotoStore.save(image) else { return }
-        let old = app.profile?.photoFile
-        update { $0.photoFile = file }
-        ProfilePhotoStore.delete(named: old)
     }
 }

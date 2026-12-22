@@ -208,7 +208,7 @@ struct TripDetailScreen: View {
                     .foregroundStyle(.secondary)
             } else {
                 Text(trip.notes)
-                    .font(.system(.body, design: .serif))
+                    .font(.system(.body))
                     .lineSpacing(4)
                     .textSelection(.enabled)
             }

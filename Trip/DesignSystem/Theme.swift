@@ -97,15 +97,16 @@ extension View {
 }
 
 extension Font {
+    // System font only (SF): hierarchy comes from size and weight, never from a second typeface.
     /// Trip / region / welcome hero title.
-    static let heroTitle = Font.system(.largeTitle, design: .serif, weight: .semibold)
+    static let heroTitle = Font.system(.largeTitle, weight: .bold)
     /// Sheet and profile names.
-    static let placeTitle = Font.system(.title, design: .serif, weight: .semibold)
+    static let placeTitle = Font.system(.title2, weight: .bold)
     /// Row titles for places and trips.
-    static let rowTitle = Font.system(.headline, design: .serif)
-    /// Numbers in tiles and counters.
+    static let rowTitle = Font.system(.headline)
+    /// Numbers in tiles and counters (pair with `.monospacedDigit()` where they change).
     static func number(_ style: Font.TextStyle, weight: Font.Weight = .bold) -> Font {
-        .system(style, design: .rounded, weight: weight)
+        .system(style, weight: weight)
     }
 }
 

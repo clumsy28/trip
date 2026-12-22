@@ -69,5 +69,31 @@ enum DemoData {
         }
         try? context.save()
     }
+
+    /// Trips over `years` years ending this year, 1–3 a year in varying months; with 6+ years the two years in
+    /// the middle stay empty, like a real library with a gap.
+    static func seedHistory(into context: ModelContext, years: Int) {
+        let calendar = Calendar.current
+        let thisYear = calendar.component(.year, from: .now)
+        let provinces = ["TR-35", "TR-07", "TR-48", "TR-50", "TR-61", "TR-16", "TR-17", "TR-47", "TR-27", "TR-22", "TR-06", "TR-53"]
+        var pick = 0
+        for offset in 0..<max(years, 1) {
+            let year = thisYear - offset
+            if years >= 6, offset == years / 2 || offset == years / 2 + 1 { continue }
+            for k in 0..<(1 + (year % 3)) {
+                let month = 1 + (year * 5 + k * 4) % 12
+                guard let start = calendar.date(from: DateComponents(year: year, month: month, day: 3 + k * 7)),
+                      start < .now else { continue }
+                let ref = RegionRef(packID: "turkey", regionID: provinces[pick % provinces.count])
+                pick += 1
+                let region = context.markVisited(ref, at: start)
+                let end = calendar.date(byAdding: .day, value: 2, to: start) ?? start
+                let trip = Trip(title: "", startDate: start, endDate: end, notes: "")
+                context.insert(trip)
+                trip.region = region
+            }
+        }
+        try? context.save()
+    }
 }
 #endif

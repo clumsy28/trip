@@ -42,7 +42,7 @@ struct TripListScreen: View {
                 Section {
                     Picker("Görünüm", selection: $mode.animation(.snappy)) {
                         Text("Gezilerim").tag(TripListMode.trips)
-                        Text("Gitmek istediğim yerler").tag(TripListMode.wishlist)
+                        Text("Hedeflerim").tag(TripListMode.wishlist)
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("trips.mode")
@@ -59,7 +59,7 @@ struct TripListScreen: View {
             .background(Theme.background)
             .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: mode == .trips ? "Gezi, şehir veya not ara" : "Gitmek istediğin yerlerde ara")
+                        prompt: mode == .trips ? "Gezi, şehir veya not ara" : "Hedeflerinde ara")
             .navigationTitle("Geziler")
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
             .toolbar {
@@ -76,7 +76,7 @@ struct TripListScreen: View {
                     Button {
                         if mode == .trips { showEditor = true } else { showWishPicker = true }
                     } label: {
-                        Label(mode == .trips ? "Yeni gezi" : "Gitmek istediğim yerlere ekle", systemImage: "plus")
+                        Label(mode == .trips ? "Yeni gezi" : "Hedef ekle", systemImage: "plus")
                     }
                     .accessibilityIdentifier(mode == .trips ? "trips.add" : "wishlist.add")
                 }
@@ -99,6 +99,8 @@ struct TripListScreen: View {
                     app.selectedTab = .map
                 })
                 .presentationDetents([.medium, .large])
+                // Opaque: at the medium detent the glass let the map and trip cards bleed through the text.
+                .presentationBackground(Theme.background)
                 .presentationDragIndicator(.visible)
             }
             .task {
@@ -171,7 +173,7 @@ struct TripListScreen: View {
 
         if wishes.isEmpty {
             ContentUnavailableView {
-                Label("Henüz gitmek istediğin bir yer yok", systemImage: "heart")
+                Label("Henüz hedefin yok", systemImage: "heart")
             } description: {
                 Text("Gitmek istediğin il ve ülkeleri ekle. Haritada çizgili görünürler; gittikçe burada işaretlenir.")
             } actions: {
@@ -254,10 +256,10 @@ struct TripListScreen: View {
             }
             .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 3) {
-                Text(fulfilled == 0 ? "\(total) yer seni bekliyor" : "\(total) yerden \(fulfilled) tanesine gittin")
+                Text(fulfilled == 0 ? "\(total) hedef seni bekliyor" : "\(total) hedeften \(fulfilled) tanesine ulaştın")
                     .font(.headline)
                 Text(oldestOpen.map { "En çok beklettiğin yer \(store.name(of: $0.ref)). Ne zaman gidiyoruz?" }
-                     ?? "Hepsine gittin! Yeni yerler ekle.")
+                     ?? "Hepsine ulaştın! Yeni hedefler ekle.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -283,6 +285,7 @@ struct WishRow: View {
     let fulfilled: Bool
 
     @Environment(MapPackStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
@@ -294,15 +297,23 @@ struct WishRow: View {
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                // Accessibility sizes: the date goes under the place, so the place name keeps the full width.
+                if typeSize.isAccessibilitySize { age }
             }
-            Spacer(minLength: 8)
-            Text(fulfilled ? "Gittin!" : wish.addedAt.formatted(.relative(presentation: .named).locale(Format.locale)))
-                .font(.caption.weight(fulfilled ? .semibold : .regular))
-                .foregroundStyle(fulfilled ? AnyShapeStyle(Theme.accentText) : AnyShapeStyle(.secondary))
+            if !typeSize.isAccessibilitySize {
+                Spacer(minLength: 8)
+                age
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+
+    private var age: some View {
+        Text(fulfilled ? "Gittin!" : wish.addedAt.formatted(.relative(presentation: .named).locale(Format.locale)))
+            .font(.caption.weight(fulfilled ? .semibold : .regular))
+            .foregroundStyle(fulfilled ? AnyShapeStyle(Theme.accentText) : AnyShapeStyle(.secondary))
     }
 
     private var subtitle: String {

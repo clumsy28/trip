@@ -52,6 +52,8 @@ struct MapScreen: View {
                     withAnimation { app.selectedPackID = packID }
                 })
                 .presentationDetents([.medium, .large])
+                // Opaque: at the medium detent the glass let the map and trip cards bleed through the text.
+                .presentationBackground(Theme.background)
                 .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $showSearch, onDismiss: {
@@ -116,7 +118,7 @@ struct RecentTripsStrip: View {
                                 .overlay(alignment: .bottomLeading) {
                                     VStack(alignment: .leading, spacing: 0) {
                                         Text(place)
-                                            .font(.system(.subheadline, design: .serif, weight: .semibold))
+                                            .font(.system(.subheadline, weight: .semibold))
                                             .lineLimit(1)
                                         Text(Format.monthYear(trip.startDate))
                                             .font(.caption2.weight(.medium))
@@ -292,7 +294,7 @@ struct MapLegend: View {
                 Image(systemName: "heart.fill")
                     .imageScale(.small)
                     .foregroundStyle(Theme.wish)
-                Text("Gitmek istediğim")
+                Text("Hedef")
             }
         }
     }

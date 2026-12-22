@@ -201,6 +201,8 @@ struct Chip: View {
     let text: String
     var systemImage: String?
     var style: Style = .accent
+    /// Sentence-like chips may wrap between words; name chips stay on one line.
+    var wraps = false
 
     private var colors: (text: Color, fill: Color) {
         switch style {
@@ -215,12 +217,28 @@ struct Chip: View {
         HStack(spacing: 4) {
             if let systemImage { Image(systemName: systemImage) }
             Text(text)
+                // One line: at large text a chip must never break a word in two ("Hedefle/rinde"). It shrinks a
+                // little only if it alone is wider than the screen.
+                .lineLimit(wraps ? nil : 1)
+                .minimumScaleFactor(wraps ? 1 : 0.75)
         }
         .font(.footnote.weight(.semibold))
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .foregroundStyle(colors.text)
         .background(colors.fill, in: Capsule())
+    }
+}
+
+/// Chips side by side, or stacked when they don't fit on one line (large text, long names).
+struct ChipRow<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { content.fixedSize() }
+            VStack(alignment: .leading, spacing: 6) { content }
+        }
     }
 }
 
@@ -265,7 +283,7 @@ struct StatTile: View {
             SettingsIcon(systemImage: systemImage, tint: tint, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
-                    .font(valueIsPlace ? .system(.title3, design: .serif, weight: .semibold) : .number(.title2))
+                    .font(valueIsPlace ? .system(.title3, weight: .semibold) : .number(.title2))
                     .monospacedDigit()
                     .lineLimit(2)
                 Text(label)
@@ -282,6 +300,8 @@ struct StatTile: View {
 }
 
 /// Settings-app style icon: a white glyph on a solid rounded square.
+/// Settings-app style icon tile. Every glyph is fitted into the same box, so wide symbols (house + flag) and
+/// narrow ones (info) read as the same optical size instead of following their font metrics.
 struct SettingsIcon: View {
     let systemImage: String
     var tint: Color = Theme.accent
@@ -289,11 +309,64 @@ struct SettingsIcon: View {
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.system(size: size * 0.5, weight: .semibold))
+            .resizable()
+            .scaledToFit()
+            .fontWeight(.semibold)
             .foregroundStyle(.white)
+            .frame(width: size * 0.6, height: size * 0.6)
             .frame(width: size, height: size)
             .background(tint, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
             .accessibilityHidden(true)
+    }
+}
+
+/// A Settings-style row: icon tile + title, and optionally a value on the trailing side. Without an icon (an
+/// action such as "Memleketi kaldır") the title still starts at the same edge as the titles above it. At
+/// accessibility text sizes the value moves under the title so neither breaks mid-word.
+struct SettingsRow<Value: View>: View {
+    let title: String
+    var icon: String?
+    var tint: Color
+    let value: Value
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(title: String, icon: String? = nil, tint: Color = Theme.IconTint.gray, @ViewBuilder value: () -> Value) {
+        self.title = title
+        self.icon = icon
+        self.tint = tint
+        self.value = value()
+    }
+
+    var body: some View {
+        Label {
+            if Value.self == EmptyView.self {
+                Text(title)
+            } else if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    HStack(spacing: 4) { value }
+                }
+            } else {
+                HStack(spacing: 4) {
+                    Text(title)
+                    Spacer(minLength: 12)
+                    value
+                }
+            }
+        } icon: {
+            if let icon {
+                SettingsIcon(systemImage: icon, tint: tint)
+            } else {
+                Color.clear.frame(width: 29, height: 29)
+            }
+        }
+    }
+}
+
+extension SettingsRow where Value == EmptyView {
+    init(title: String, icon: String? = nil, tint: Color = Theme.IconTint.gray) {
+        self.init(title: title, icon: icon, tint: tint) { EmptyView() }
     }
 }
 
@@ -341,7 +414,7 @@ struct AvatarView: View {
                     Text(emoji).font(.system(size: size * 0.5))
                 } else if let initials = profile?.initials, !initials.isEmpty {
                     Text(initials)
-                        .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+                        .font(.system(size: size * 0.38, weight: .bold))
                         .foregroundStyle(.white)
                 } else {
                     Image(systemName: "person.fill")
@@ -352,6 +425,8 @@ struct AvatarView: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        // Hairline edge: a dark photo on the dark background would otherwise have no outline.
+        .overlay { Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
         .accessibilityHidden(true)
     }
 }

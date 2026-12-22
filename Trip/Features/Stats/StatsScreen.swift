@@ -177,7 +177,7 @@ struct StatsScreen: View {
         let visitedKeys = Set(marks.map(\.regionKey))
         let fulfilled = wishes.filter { visitedKeys.contains($0.regionKey) }.count
         return StatTile(systemImage: "heart.circle.fill", value: "\(fulfilled)/\(wishes.count)",
-                        label: "Gitmek istediğin yerlerden gittiklerin", tint: Theme.wishIcon)
+                        label: "Ulaştığın hedef", tint: Theme.wishIcon)
     }
 }
 
@@ -190,10 +190,10 @@ struct PercentText: View {
         let digits = String(Format.percent(fraction).dropFirst())
         HStack(alignment: .firstTextBaseline, spacing: 1) {
             Text("%")
-                .font(.system(size: size * 0.55, weight: .bold, design: .rounded))
+                .font(.system(size: size * 0.55, weight: .bold))
                 .foregroundStyle(.secondary)
             Text(digits)
-                .font(.system(size: size, weight: .bold, design: .rounded))
+                .font(.system(size: size, weight: .bold))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: fraction))
         }
@@ -226,103 +226,102 @@ struct CardHeader: View {
 
 /// Year × month heat map: which months you were on the road. Works for one trip as well as for ten years
 /// of trips, and shows seasons at a glance. Tap a month to see where you went.
-struct TripCalendarCard: View {
-    let stats: TripStats
-    let trips: [Trip]
+/// One cell of the trip calendar.
+struct CalendarMonth: Hashable {
+    let year: Int
+    let month: Int // 1...12
+}
 
-    @Environment(MapPackStore.self) private var store
-    @State private var selected: Month?
-    @State private var showAllYears = false
+/// Years shown by the trip calendar, newest first: every year from the first trip to now, gap years included,
+/// so a pause in travelling stays visible.
+struct CalendarYears {
+    let all: [Int]
+    let byYear: [Int: TripStats.YearCount]
 
-    struct Month: Hashable {
-        let year: Int
-        let month: Int // 1...12
+    init(stats: TripStats, now: Date = .now) {
+        let currentYear = Calendar.current.component(.year, from: now)
+        byYear = Dictionary(uniqueKeysWithValues: stats.perYear.map { ($0.year, $0) })
+        let first = min(stats.perYear.first?.year ?? currentYear, currentYear)
+        let last = max(stats.perYear.last?.year ?? currentYear, currentYear)
+        all = Array((first...last).reversed())
     }
+}
 
-    private let calendar = Calendar.current
-    private static let maxYears = 5
-    @ScaledMetric(relativeTo: .caption) private var yearWidth: CGFloat = 34
-    @ScaledMetric(relativeTo: .caption) private var countWidth: CGFloat = 20
-    private static let monthInitials: [String] = {
+enum CalendarText {
+    static let monthInitials: [String] = {
         var cal = Calendar(identifier: .gregorian)
         cal.locale = Format.locale
         return cal.veryShortStandaloneMonthSymbols
     }()
-    private static let monthNames: [String] = {
+    static let monthNames: [String] = {
         var cal = Calendar(identifier: .gregorian)
         cal.locale = Format.locale
         return cal.standaloneMonthSymbols
     }()
 
+    static func accessibilityLabel(year: Int, row: TripStats.YearCount?) -> String {
+        guard let row else { return "\(year): gezi yok" }
+        let months = row.months.enumerated().filter { $0.element > 0 }.map { "\(monthNames[$0.offset]) \($0.element)" }
+        return "\(year): \(row.trips) gezi. " + months.joined(separator: ", ")
+    }
+}
+
+/// "O Ş M N …" above the cells, lined up with the year and count columns of `CalendarYearRow`.
+struct CalendarMonthHeader: View {
+    @ScaledMetric(relativeTo: .caption) private var yearWidth: CGFloat = 34
+    @ScaledMetric(relativeTo: .caption) private var countWidth: CGFloat = 20
+
     var body: some View {
-        let now = calendar.dateComponents([.year, .month], from: .now)
-        let currentYear = now.year ?? 2026
-        let byYear = Dictionary(uniqueKeysWithValues: stats.perYear.map { ($0.year, $0) })
-        let first = min(stats.perYear.first?.year ?? currentYear, currentYear)
-        let last = max(stats.perYear.last?.year ?? currentYear, currentYear)
-        let allYears = Array((first...last).reversed())
-        let years = showAllYears ? allYears : Array(allYears.prefix(Self.maxYears))
-
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .lastTextBaseline) {
-                CardHeader(eyebrow: "Gezi takvimi", title: busiestMonthTitle)
-                Spacer()
-                legend
+        HStack(spacing: 4) {
+            Color.clear.frame(width: yearWidth, height: 1)
+            ForEach(0..<12, id: \.self) { m in
+                Text(CalendarText.monthInitials[m])
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
             }
-
-            // Rows of fixed-width year / count columns around 12 flexible cells: always exactly as wide as the card.
-            VStack(spacing: 6) {
-                HStack(spacing: 4) {
-                    Color.clear.frame(width: yearWidth, height: 1)
-                    ForEach(0..<12, id: \.self) { m in
-                        Text(Self.monthInitials[m])
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity)
-                    }
-                    Color.clear.frame(width: countWidth, height: 1)
-                }
-                .accessibilityHidden(true)
-                ForEach(years, id: \.self) { year in
-                    let row = byYear[year]
-                    HStack(spacing: 4) {
-                        Text(String(year))
-                            .font(.number(.caption, weight: .semibold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(row == nil ? .tertiary : .primary)
-                            .frame(width: yearWidth, alignment: .leading)
-                        ForEach(0..<12, id: \.self) { m in
-                            cell(Month(year: year, month: m + 1), count: row?.months[m] ?? 0, now: now)
-                        }
-                        Text(row.map { "\($0.trips)" } ?? "–")
-                            .font(.caption.weight(.semibold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(row == nil ? .tertiary : .secondary)
-                            .frame(width: countWidth, alignment: .trailing)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(accessibilityLabel(year: year, row: row))
-                }
-            }
-
-            if allYears.count > Self.maxYears {
-                Button(showAllYears ? "Daha az göster" : "Tüm yılları göster (\(allYears.count))") {
-                    withAnimation(.snappy) { showAllYears.toggle() }
-                }
-                .font(.footnote.weight(.semibold))
-            }
-
-            footer
+            Color.clear.frame(width: countWidth, height: 1)
         }
-        .card()
-        .sensoryFeedback(.selection, trigger: selected)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Year label, 12 month cells and the year's trip count. Fixed-width side columns around flexible cells keep
+/// every row exactly as wide as its container.
+struct CalendarYearRow: View {
+    let year: Int
+    let row: TripStats.YearCount?
+    @Binding var selected: CalendarMonth?
+
+    @ScaledMetric(relativeTo: .caption) private var yearWidth: CGFloat = 34
+    @ScaledMetric(relativeTo: .caption) private var countWidth: CGFloat = 20
+
+    var body: some View {
+        let now = Calendar.current.dateComponents([.year, .month], from: .now)
+        HStack(spacing: 4) {
+            Text(String(year))
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(row == nil ? .tertiary : .primary)
+                .frame(width: yearWidth, alignment: .leading)
+            ForEach(0..<12, id: \.self) { m in
+                cell(CalendarMonth(year: year, month: m + 1), count: row?.months[m] ?? 0, now: now)
+            }
+            Text(row.map { "\($0.trips)" } ?? "–")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(row == nil ? .tertiary : .secondary)
+                .frame(width: countWidth, alignment: .trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(CalendarText.accessibilityLabel(year: year, row: row))
     }
 
-    private func cell(_ month: Month, count: Int, now: DateComponents) -> some View {
+    private func cell(_ month: CalendarMonth, count: Int, now: DateComponents) -> some View {
         let isFuture = month.year > (now.year ?? 0) || (month.year == now.year && month.month > (now.month ?? 0))
         let isCurrent = month.year == now.year && month.month == now.month
         let isSelected = selected == month
@@ -343,8 +342,11 @@ struct TripCalendarCard: View {
                 withAnimation(.snappy) { selected = isSelected ? nil : month }
             }
     }
+}
 
-    private var legend: some View {
+/// "az ■■■ çok"
+struct CalendarLegend: View {
+    var body: some View {
         HStack(spacing: 3) {
             Text("az").font(.caption2).foregroundStyle(.secondary)
             ForEach(0..<3, id: \.self) { i in
@@ -356,13 +358,80 @@ struct TripCalendarCard: View {
         }
         .accessibilityHidden(true)
     }
+}
+
+/// Trips that overlap a calendar month.
+func trips(_ trips: [Trip], in month: CalendarMonth) -> [Trip] {
+    let calendar = Calendar.current
+    guard let start = calendar.date(from: DateComponents(year: month.year, month: month.month, day: 1)),
+          let end = calendar.date(byAdding: .month, value: 1, to: start) else { return [] }
+    return trips.filter { $0.startDate < end && $0.endDate >= start }.sorted { $0.startDate < $1.startDate }
+}
+
+/// The stats card: always the latest three years, so its height stays the same after ten or twenty years of
+/// travel. The whole history opens in `TripCalendarSheet`.
+struct TripCalendarCard: View {
+    let stats: TripStats
+    let trips: [Trip]
+
+    @Environment(MapPackStore.self) private var store
+    @State private var selected: CalendarMonth?
+    @State private var showAllYears = false
+
+    static let cardYears = 3
+
+    var body: some View {
+        let years = CalendarYears(stats: stats)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .lastTextBaseline) {
+                CardHeader(eyebrow: "Gezi takvimi", title: busiestMonthTitle)
+                Spacer()
+                CalendarLegend()
+            }
+
+            VStack(spacing: 6) {
+                CalendarMonthHeader()
+                ForEach(years.all.prefix(Self.cardYears), id: \.self) { year in
+                    CalendarYearRow(year: year, row: years.byYear[year], selected: $selected)
+                }
+            }
+
+            footer
+
+            if years.all.count > Self.cardYears {
+                Divider()
+                Button {
+                    showAllYears = true
+                } label: {
+                    HStack {
+                        Text("Tüm yılları gör")
+                        Spacer()
+                        Text("\(years.all.count) yıl")
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .contentShape(Rectangle())
+                }
+                .tint(Theme.accentText)
+                .accessibilityIdentifier("calendar.allYears")
+            }
+        }
+        .card()
+        .sensoryFeedback(.selection, trigger: selected)
+        .sheet(isPresented: $showAllYears) {
+            TripCalendarSheet(stats: stats, trips: trips)
+        }
+    }
 
     @ViewBuilder
     private var footer: some View {
         if let selected {
-            let inMonth = tripsIn(selected)
+            let inMonth = TripApp.trips(trips, in: selected)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(Self.monthNames[selected.month - 1]) \(String(selected.year))")
+                Text("\(CalendarText.monthNames[selected.month - 1]) \(String(selected.year))")
                     .font(.footnote.weight(.semibold))
                 Text(inMonth.isEmpty ? "Bu ay gezi yok" : inMonth.map { store.name(of: $0.regionRef) }.uniqued().joined(separator: ", "))
                     .font(.footnote)
@@ -379,26 +448,114 @@ struct TripCalendarCard: View {
 
     /// Month (0-based) with the most trips across all years, if any month stands out.
     private var busiestMonthTitle: String? {
-        busiestMonth.map { "En hareketli ay: \(Self.monthNames[$0])" }
-    }
-
-    private var busiestMonth: Int? {
         var totals = Array(repeating: 0, count: 12)
         for year in stats.perYear { for m in 0..<12 { totals[m] += year.months[m] } }
-        guard let best = totals.indices.max(by: { totals[$0] < totals[$1] }), totals[best] > 0 else { return nil }
-        return totals.filter { $0 == totals[best] }.count == 1 ? best : nil
+        guard let best = totals.indices.max(by: { totals[$0] < totals[$1] }), totals[best] > 0,
+              totals.filter({ $0 == totals[best] }).count == 1 else { return nil }
+        return "En hareketli ay: \(CalendarText.monthNames[best])"
+    }
+}
+
+/// Every year of the trip calendar. The month header stays pinned while the years scroll; tapping a month lists
+/// its trips at the bottom, and each opens its detail.
+struct TripCalendarSheet: View {
+    let stats: TripStats
+    let trips: [Trip]
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(MapPackStore.self) private var store
+    @State private var selected: CalendarMonth?
+
+    var body: some View {
+        let years = CalendarYears(stats: stats)
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: 6, pinnedViews: [.sectionHeaders]) {
+                    Section {
+                        ForEach(years.all, id: \.self) { year in
+                            CalendarYearRow(year: year, row: years.byYear[year], selected: $selected)
+                        }
+                    } header: {
+                        CalendarMonthHeader()
+                            .padding(.vertical, 8)
+                            .background(Theme.background)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
+                // Same cap as the stats card: past xxLarge the 12 cells can't stay square.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { monthPanel }
+            .background(Theme.background)
+            .navigationTitle("Gezi takvimi")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Bitti") { dismiss() }
+                }
+            }
+            .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
+            .sensoryFeedback(.selection, trigger: selected)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.background)
     }
 
-    private func tripsIn(_ month: Month) -> [Trip] {
-        guard let start = calendar.date(from: DateComponents(year: month.year, month: month.month, day: 1)),
-              let end = calendar.date(byAdding: .month, value: 1, to: start) else { return [] }
-        return trips.filter { $0.startDate < end && $0.endDate >= start }
-    }
-
-    private func accessibilityLabel(year: Int, row: TripStats.YearCount?) -> String {
-        guard let row else { return "\(year): gezi yok" }
-        let months = row.months.enumerated().filter { $0.element > 0 }.map { "\(Self.monthNames[$0.offset]) \($0.element)" }
-        return "\(year): \(row.trips) gezi. " + months.joined(separator: ", ")
+    @ViewBuilder
+    private var monthPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let selected {
+                let inMonth = TripApp.trips(trips, in: selected)
+                Text("\(CalendarText.monthNames[selected.month - 1]) \(String(selected.year))")
+                    .font(.headline)
+                if inMonth.isEmpty {
+                    Text("Bu ay gezi yok.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(inMonth.prefix(3)) { trip in
+                        NavigationLink(value: trip) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(trip.title.isEmpty ? Format.autoTitle(place: store.name(of: trip.regionRef), start: trip.startDate) : trip.title)
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(1)
+                                    Text(Format.dateRange(trip.startDate, trip.endDate))
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if inMonth.count > 3 {
+                        Text("+\(inMonth.count - 3) gezi daha")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                HStack {
+                    Text("Toplam \(stats.totalDays) gün yoldaydın. Bir aya dokun, o ayın gezilerini gör.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 12)
+                    CalendarLegend()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .background(Theme.background)
     }
 }
 

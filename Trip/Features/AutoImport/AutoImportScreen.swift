@@ -340,10 +340,10 @@ private struct SuggestionRow: View {
                 }
                 switch suggestion.kind {
                 case .newTrip:
-                    Chip(text: "Yeni gezi · \(suggestion.sampleIDs.count) medya", systemImage: "plus")
+                    Chip(text: "Yeni gezi · \(suggestion.sampleIDs.count) medya", systemImage: "plus", wraps: true)
                 case .addToExisting:
                     Chip(text: "Mevcut geziye \(suggestion.sampleIDs.count) medya ekle", systemImage: "arrow.down.circle",
-                         style: .home)
+                         style: .home, wraps: true)
                 }
             }
             .padding(.vertical, 4)

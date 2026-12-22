@@ -9,7 +9,7 @@ Gezdiğin yerleri haritada boyayan, her şehre tarihli geziler, fotoğraflar, vi
   <img src="docs/screenshots/trips.png" width="200" alt="Geziler">
 </p>
 <p>
-  <img src="docs/screenshots/wishlist.png" width="200" alt="Gitmek istediğim yerler">
+  <img src="docs/screenshots/wishlist.png" width="200" alt="Hedeflerim">
   <img src="docs/screenshots/stats.png" width="200" alt="İstatistikler">
   <img src="docs/screenshots/calendar.png" width="200" alt="Gezi takvimi">
   <img src="docs/screenshots/dark.png" width="200" alt="Karanlık mod">
@@ -17,12 +17,12 @@ Gezdiğin yerleri haritada boyayan, her şehre tarihli geziler, fotoğraflar, vi
 
 ## Özellikler
 
-- **Saniyeler içinde hesap:** Ad ve avatar seç, memleketini işaretle, istersen fotoğraflarını tarat. Şifre ve e-posta yok; hesap cihazda tutulur.
+- **Saniyeler içinde hesap:** Ad ve avatar seç, memleketini işaretle, istersen fotoğraflarını tarat. Şifre ve e-posta yok; hesap cihazda tutulur. Profil resmini sonra emoji ya da fotoğraf olarak değiştirebilirsin; fotoğrafı daire içinde kaydırıp yakınlaştırarak yerleştirirsin.
 - **Harita seç:** Türkiye (81 il) veya Dünya (BM'nin 195 ülkesi). Gezdikçe harita boyanır; renk koyuluğu gezi sayısını gösterir (1 / 2 / 3+), memleketin mavi görünür. Türkiye'de bir il gezince dünya haritasında Türkiye de boyanır.
 - **İşaretle ve gezi aç:** Bir ile/ülkeye dokun (ya da ara), "gittim" diye işaretle, aynı yere farklı tarihlerde istediğin kadar gezi ekle.
 - **Fotoğraf, video, not:** Galeriden medya ekle, notlar yaz, kapak fotoğrafı seç. Önce fotoğraf seçersen yer ve tarihler fotoğraflardan otomatik dolar.
-- **Gitmek istediğim yerler:** Listeye eklediğin il ve ülkeler haritada çizgili görünür; gidince "Gittiklerin" bölümüne geçer.
-- **İlerleme ve grafikler:** İl/ülke sayısına veya yüzölçümüne göre yüzde, 7 coğrafi bölge / kıta bazında ilerleme, yıl × ay gezi takvimi, öne çıkanlar (en çok gidilen, en uzun gezi, son keşif…).
+- **Hedeflerim:** Gitmek istediğin il ve ülkeleri ekle; haritada çizgili görünürler, gidince "Gittiklerin" bölümüne geçerler.
+- **İlerleme ve grafikler:** İl/ülke sayısına veya yüzölçümüne göre yüzde, 7 coğrafi bölge / kıta bazında ilerleme, yıl × ay gezi takvimi (kartta son 3 yıl, "Tüm yılları gör" ile bütün geçmiş), öne çıkanlar (en çok gidilen, en uzun gezi, son keşif…).
 - **Fotoğraflardan otomatik gezi bulma:** Galerideki konum + tarih bilgisinden gezileri çıkarır, sen onaylarsın.
 - **Erişilebilirlik:** Karanlık mod; büyük yazı boyutları (en büyük erişilebilirlik boyutlarında düzen tek sütuna geçer, başlıklar kelime bölünmesin diye Erişilebilirlik 1 boyutunda durur); Kontrastı Artır açıkken ana butonlar koyulaşır; Hareketi Azalt açıkken halka ve harita animasyonları kapanır; VoiceOver etiketleri.
 
@@ -89,7 +89,7 @@ xcrun simctl privacy booted grant photos com.clumsy28.trip
 
 ### Debug başlatma argümanları
 
-`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-appearance dark|light` (simülatör ayarından bağımsız koyu/açık mod), `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`.
+`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-appearance dark|light` (simülatör ayarından bağımsız koyu/açık mod), `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`, `-seedYears 20` (takvim için 20 yıla yayılmış geziler, ortada boş yıllarla).
 
 ### Ekran ekran gezinti (UX denetimi)
 

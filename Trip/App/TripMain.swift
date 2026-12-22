@@ -8,7 +8,10 @@ struct TripMain: App {
     private let container: ModelContainer
 
     init() {
-        let testing = LaunchOptions.isUITesting || LaunchOptions.seedDemoData
+        var testing = LaunchOptions.isUITesting || LaunchOptions.seedDemoData
+        #if DEBUG
+        if LaunchOptions.seedYears != nil { testing = true }
+        #endif
         let defaults: UserDefaults
         if testing, let volatile = UserDefaults(suiteName: "trip.volatile") {
             volatile.removePersistentDomain(forName: "trip.volatile")
@@ -28,6 +31,9 @@ struct TripMain: App {
         #if DEBUG
         if LaunchOptions.seedDemoData {
             DemoData.seed(into: container.mainContext, appState: state)
+        }
+        if let years = LaunchOptions.seedYears {
+            DemoData.seedHistory(into: container.mainContext, years: years)
         }
         if LaunchOptions.autoImport { state.isAutoImportPresented = true }
         #endif

@@ -176,7 +176,7 @@ struct MapCanvasView: View {
             let fontSize = min(isWorld ? 11 : 13, 8 + CGFloat(region.size) * scale / 40)
             let resolved = ctx.resolve(
                 Text(name)
-                    .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+                    .font(.system(size: fontSize, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.62)))
             // Only label regions wide enough to hold their name.
             guard resolved.measure(in: CGSize(width: 1000, height: 100)).width <= screenWidth * 0.8 else { continue }

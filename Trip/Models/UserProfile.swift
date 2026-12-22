@@ -37,7 +37,8 @@ struct UserProfile: Codable, Equatable {
 
     var photo: UIImage? { photoFile.flatMap(ProfilePhotoStore.image(named:)) }
 
-    static let emojiChoices = ["🧳", "✈️", "🏖️", "🏔️", "🗺️", "🚗", "⛺️", "🚲", "📸", "🌍", "🐢", "🦊"]
+    /// 14 + initials = three full rows of five in the avatar editor.
+    static let emojiChoices = ["🧳", "✈️", "🏖️", "🏔️", "🗺️", "🚗", "⛺️", "🚲", "📸", "🌍", "🌸", "☕️", "🐢", "🦊"]
 }
 
 /// Saves the profile photo as a small JPEG in Application Support (not in UserDefaults).

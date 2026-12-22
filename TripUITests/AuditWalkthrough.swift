@@ -78,6 +78,17 @@ final class AuditWalkthrough: XCTestCase {
                     withVelocity: 140, thenHoldForDuration: 0.6)
     }
 
+    /// Scrolls until `element` is fully above the tab bar (large text pushes rows under it, and a swipe that lands
+    /// on the tab bar switches tabs instead of revealing row actions).
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        let tabBarTop = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.frame.maxY
+        for _ in 0..<5 where !element.exists || !element.isHittable || element.frame.maxY > tabBarTop - 8 {
+            let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
+            pause(0.5)
+        }
+    }
+
     private func pause(_ seconds: Double = 0.8) {
         Thread.sleep(forTimeInterval: seconds)
     }
@@ -238,13 +249,14 @@ final class AuditWalkthrough: XCTestCase {
         app.swipeDown()
         app.swipeDown()
         pause()
-        tap(app.segmentedControls["trips.mode"].buttons["Gitmek istediğim yerler"])
+        tap(app.segmentedControls["trips.mode"].buttons["Hedeflerim"])
         pause()
         shot(app, "wishlist")
         audit(app, "wishlist")
 
         let kars = el(app, "wish.TR-36")
         if kars.waitForExistence(timeout: 5) {
+            reveal(kars, in: app)
             kars.swipeRight()
             pause()
             shot(app, "wishlist-swipe-actions")
@@ -252,12 +264,18 @@ final class AuditWalkthrough: XCTestCase {
             pause(1)
             shot(app, "wishlist-after-gittim")
         }
+        reveal(el(app, "wish.TR-65"), in: app)
         if el(app, "wish.TR-65").waitForExistence(timeout: 3) {
             el(app, "wish.TR-65").tap()
             pause(1.2)
             shot(app, "wish-region-sheet")
-            app.swipeDown(velocity: .fast)
+            app.swipeUp()
             pause()
+            shot(app, "wish-region-sheet-large")
+            for _ in 0..<4 where el(app, "region.wish").exists {
+                app.swipeDown(velocity: .fast)
+                pause(0.6)
+            }
         }
         pause(1)
         tap(el(app, "wishlist.add"))
@@ -347,8 +365,25 @@ final class AuditWalkthrough: XCTestCase {
         pause()
         shot(app, "profile-after-swipe")
         XCTAssertFalse(app.keyboards.firstMatch.exists, "Swipe didn't dismiss the keyboard on the profile")
-        if app.buttons["🐢"].exists { app.buttons["🐢"].tap() }
+        // Profile picture: nothing changes until "Kaydet".
+        tap(el(app, "profile.editAvatar"))
+        pause(1)
+        shot(app, "avatar-editor")
+        audit(app, "avatar-editor")
+        XCTAssertFalse(el(app, "avatar.save").isEnabled, "Kaydet is enabled before any change")
+        tap(app.buttons["🐢"])
         pause(0.5)
+        XCTAssertTrue(el(app, "avatar.save").isEnabled, "Kaydet stays disabled after picking an emoji")
+        tap(app.segmentedControls["avatar.mode"].buttons["Fotoğraf"])
+        pause(0.6)
+        shot(app, "avatar-editor-photo")
+        XCTAssertFalse(el(app, "avatar.save").isEnabled, "Kaydet is enabled in photo mode without a photo")
+        tap(app.segmentedControls["avatar.mode"].buttons["Emoji"])
+        pause(0.4)
+        tap(el(app, "avatar.save"))
+        pause(1)
+        XCTAssertFalse(el(app, "avatar.save").exists, "Avatar editor didn't close after Kaydet")
+        shot(app, "profile-after-avatar")
         app.swipeUp()
         pause()
         shot(app, "profile-bottom")
@@ -360,6 +395,100 @@ final class AuditWalkthrough: XCTestCase {
         if confirm.exists { confirm.tap() }
         pause(1.5)
         shot(app, "after-signout")
+    }
+
+    // MARK: T7 – trip calendar with a long history
+
+    func testT7LongCalendar() {
+        thread = "T7"
+        let years = ProcessInfo.processInfo.environment["TRIP_AUDIT_YEARS"] ?? "20"
+        let app = launch(["-seedYears", years, "-initialTab", "stats"])
+        pause(1.5)
+        let allYears = el(app, "calendar.allYears")
+        for _ in 0..<6 where !(allYears.exists && allYears.isHittable) {
+            app.swipeUp()
+            pause(0.4)
+        }
+        pause()
+        shot(app, "calendar-card")
+        guard allYears.exists else { return }
+        tap(allYears)
+        pause(1)
+        shot(app, "calendar-sheet")
+        audit(app, "calendar-sheet")
+        app.swipeUp()
+        pause()
+        shot(app, "calendar-sheet-large")
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.3)).tap()
+        pause(0.8)
+        shot(app, "calendar-sheet-month")
+        app.swipeUp()
+        pause()
+        shot(app, "calendar-sheet-scrolled")
+        tap(app.buttons["Bitti"])
+        pause()
+    }
+
+    // MARK: T8 – profile photo: pick, frame, cancel, save (needs photo access and a few photos)
+
+    func testT8ProfilePhoto() throws {
+        thread = "T8"
+        let app = launch(["-seedDemoData", "-initialTab", "settings"])
+        tap(el(app, "settings.profile"))
+        tap(el(app, "profile.avatar"))
+        tap(app.segmentedControls["avatar.mode"].buttons["Fotoğraf"])
+        tap(el(app, "avatar.pickPhoto"))
+        pause(2.5)
+        shot(app, "picker")
+        let photo = app.scrollViews.images.firstMatch.exists ? app.scrollViews.images.firstMatch : app.images.firstMatch
+        try XCTSkipUnless(photo.waitForExistence(timeout: 5), "No photo in the picker (library empty or no access)")
+        photo.tap()
+        XCTAssertTrue(app.staticTexts["Taşı ve ölçekle"].waitForExistence(timeout: 8), "Crop screen didn't open")
+        pause()
+        shot(app, "crop")
+        app.windows.firstMatch.pinch(withScale: 1.8, velocity: 1)
+        app.windows.firstMatch.swipeLeft()
+        pause()
+        shot(app, "crop-zoomed")
+        tap(el(app, "avatar.cropChoose"))
+        pause(1)
+        shot(app, "editor-with-photo")
+        XCTAssertTrue(el(app, "avatar.save").isEnabled, "Kaydet disabled after choosing a photo")
+
+        // Cancel asks first and leaves the profile as it was.
+        tap(app.buttons["Vazgeç"])
+        pause(0.6)
+        shot(app, "cancel-confirm")
+        tap(app.buttons["Kaydetmeden çık"])
+        pause(1)
+        shot(app, "profile-after-cancel")
+        XCTAssertFalse(el(app, "avatar.save").exists, "Editor still open after discarding")
+
+        // Pick again and save.
+        tap(el(app, "profile.editAvatar"))
+        tap(app.segmentedControls["avatar.mode"].buttons["Fotoğraf"])
+        tap(el(app, "avatar.pickPhoto"))
+        pause(2.5)
+        let again = app.scrollViews.images.firstMatch.exists ? app.scrollViews.images.firstMatch : app.images.firstMatch
+        tap(again)
+        XCTAssertTrue(app.staticTexts["Taşı ve ölçekle"].waitForExistence(timeout: 8))
+        tap(el(app, "avatar.cropChoose"))
+        pause(0.8)
+        tap(el(app, "avatar.save"))
+        pause(1.2)
+        shot(app, "profile-with-photo")
+
+        // The editor now opens on the photo, with "Fotoğrafı kaldır".
+        tap(el(app, "profile.avatar"))
+        pause(0.8)
+        shot(app, "editor-existing-photo")
+        tap(el(app, "avatar.removePhoto"))
+        pause(0.6)
+        shot(app, "editor-photo-removed")
+        tap(el(app, "avatar.save"))
+        pause(1)
+        shot(app, "profile-photo-removed")
     }
 
     // MARK: T6 – trip with photos (needs the generated test photos + photo access)

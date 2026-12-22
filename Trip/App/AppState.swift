@@ -95,6 +95,9 @@ enum LaunchOptions {
     #if DEBUG
     /// `-mapZoom 3` starts the map zoomed in (for screenshots of the zoomed state).
     static var mapZoom: CGFloat? { value(after: "-mapZoom").flatMap(Double.init).map { CGFloat($0) } }
+    /// `-seedYears 12` fills the store with trips spread over that many years (a two-year gap in the middle
+    /// when there are 6 or more) – for the trip calendar's long-history layout.
+    static var seedYears: Int? { value(after: "-seedYears").flatMap(Int.init) }
     /// `-tripsMode wishlist` opens the trips tab on the wishlist.
     static var tripsMode: String? { value(after: "-tripsMode") }
     /// `-appearance dark|light` forces a color scheme (screenshots and audits, independent of the simulator).

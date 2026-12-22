@@ -40,9 +40,9 @@ struct RegionSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                // Default row insets: the title and chips line up with the section headers and row text below.
                 Section { header }
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
 
                 if let sub = store.subpack(for: ref) {
                     subpackSection(sub)
@@ -75,10 +75,9 @@ struct RegionSheet: View {
                         try? context.save()
                         wishFeedback = wished
                     } label: {
-                        Label(isWished ? "Gitmek istediğim yerlerden çıkar" : "Gitmek istediğim yerlere ekle",
+                        Label(isWished ? "Hedeflerimden çıkar" : "Hedeflerime ekle",
                               systemImage: isWished ? "heart.slash" : "heart")
                     }
-                    .tint(Theme.wishText)
                     .accessibilityIdentifier("region.wish")
                     if mark == nil {
                         Button {
@@ -118,15 +117,15 @@ struct RegionSheet: View {
             Text(region?.name ?? ref.regionID)
                 .heroTitleStyle()
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 8) {
+            ChipRow {
                 if let region { Chip(text: region.group, systemImage: "mappin.and.ellipse", style: .neutral) }
                 if isHome {
                     Chip(text: "Memleketin", systemImage: "house.fill", style: .home)
                 } else if isVisited {
-                    Chip(text: isWished ? "Gitmek istiyordun, gittin!" : "Gidildi",
+                    Chip(text: isWished ? "Hedefine ulaştın!" : "Gidildi",
                          systemImage: isWished ? "sparkles" : "checkmark.seal.fill")
                 } else if isWished {
-                    Chip(text: "Gitmek istiyorsun", systemImage: "heart.fill", style: .wish)
+                    Chip(text: "Hedeflerinde", systemImage: "heart.fill", style: .wish)
                 } else {
                     Chip(text: "Henüz gidilmedi", systemImage: "circle.dashed", style: .neutral)
                 }
