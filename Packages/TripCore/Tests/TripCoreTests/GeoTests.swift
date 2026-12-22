@@ -98,7 +98,8 @@ struct ResolverTests {
         (36.4349, 28.2176, "world:GRC"),    // Rodos
         (38.3680, 26.1358, "world:GRC"),    // Sakız (Chios)
         (39.1047, 26.5547, "world:GRC"),    // Midilli (Lesbos)
-        (36.9530, 26.9830, "world:GRC"),    // Kalimnos (Leros, Sömbeki and Meis are not in the 1:50m source)
+        (36.9530, 26.9830, "world:GRC"),    // Kalimnos
+        (36.6153, 27.8378, "world:GRC"),    // Sömbeki (Symi). Leros, Patmos and Meis aren't in the 1:50m source.
         // …and the Turkish towns across the water stay Turkish.
         (37.8579, 27.2610, "turkey:TR-09"), // Kuşadası
         (36.7378, 27.6867, "turkey:TR-48"), // Datça

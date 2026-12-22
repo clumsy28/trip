@@ -103,7 +103,7 @@ TEST_RUNNER_TRIP_AUDIT=1 xcodebuild test -project Trip.xcodeproj -scheme Trip \
 # Büyük yazı için: TEST_RUNNER_TRIP_AUDIT_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
 ```
 
-T9 zorlar: Türkçe harfsiz arama, emojili uzun başlık, form ortasında ana ekrana çıkış, Kaydet'e çift dokunma. T10 galeri izni kapalıyken çalışır; önce `xcrun simctl privacy <udid> revoke photos com.clumsy28.trip`, sonra `grant`. T11 ve T12 silinen gezinin açık sayfasını, boş listede açıklamaya dokunmayı, yeniden girişte profil adını, kopyalanmış fotoğraflarda kapak değişimini ve tarama sonuçlarını aşağı çekmeyi dener.
+T9 zorlar: Türkçe harfsiz arama, emojili uzun başlık, form ortasında ana ekrana çıkış, Kaydet'e çift dokunma. T10 galeri izni kapalıyken çalışır; önce `xcrun simctl privacy <udid> revoke photos com.clumsy28.trip`, sonra `grant`. T11 ve T12 silinen gezinin açık sayfasını, boş listede açıklamaya dokunmayı, yeniden girişte profil adını, kopyalanmış fotoğraflarda kapak değişimini ve tarama sonuçlarını aşağı çekmeyi dener. T13 hoş geldin akışında memleketi seçip "Fotoğraflarımı tara"ya basar; en büyük yazı boyutunda il seçeneklerine kaydırarak ulaşılabildiğini de kontrol eder.
 
 ### Geçiş kontrolü
 
@@ -123,7 +123,7 @@ M6 ve M8 simülatörün galerisindeki test fotoğraflarını (`Tools/make_test_p
 ./Tools/geodata/build.sh   # curl + npx mapshaper + python3
 ```
 
-Dünya haritasında her ada ayrı sadeleştirilir (`-explode` … `-dissolve`), 10.000 km²'den küçük parçalar daha çok nokta tutar. Yoksa Kos ve Sisam gibi adalar kayboluyor, oralarda çekilen fotoğraflar karşı kıyıdaki ile düşüyordu. Leros, Sömbeki ve Meis 1:50m kaynakta yok.
+Dünya haritasında her ada ayrı sadeleştirilir (`-explode` … `-dissolve`), 10.000 km²'den küçük parçalar daha çok nokta tutar. Yoksa Kos ve Sisam gibi adalar kayboluyor, oralarda çekilen fotoğraflar karşı kıyıdaki ile düşüyordu. Leros, Patmos ve Meis 1:50m kaynakta yok: Meis'te çekilen fotoğraf Antalya'ya düşer, Leros ve Patmos'takiler hiçbir yere düşmez.
 
 ## Yol haritası
 

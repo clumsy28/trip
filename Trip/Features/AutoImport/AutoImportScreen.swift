@@ -182,9 +182,34 @@ struct AutoImportScreen: View {
 
     // MARK: Phases
 
+    /// One screen of content, centred when it fits and scrolling when it doesn't (at large text sizes the intro
+    /// was cut to "Fotoğrafları…"), with its button pinned at the bottom.
+    private func centeredPage<Content: View, Action: View>(
+        spacing: CGFloat, @ViewBuilder content: () -> Content, @ViewBuilder action: () -> Action
+    ) -> some View {
+        let content = VStack(spacing: spacing) { content() }
+        return ViewThatFits(in: .vertical) {
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            ScrollView {
+                content
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .padding(.horizontal, 24)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            action()
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+                // Scrolled text passes under the button, not around it (resolves to the sheet's own colour).
+                .background(Color(uiColor: .systemBackground))
+        }
+    }
+
     private var intro: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        centeredPage(spacing: 24) {
             Image(systemName: "photo.stack.fill")
                 .font(.system(size: 64))
                 .foregroundStyle(Theme.accent)
@@ -194,6 +219,8 @@ struct AutoImportScreen: View {
                 Text("Fotoğraflarından gezilerini bulalım")
                     .font(.title2.weight(.bold))
                     .multilineTextAlignment(.center)
+                    // Like the other big titles: past this, "Fotoğraflarından" broke mid-word.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 Text("Fotoğraf ve videolarının konum ve tarih bilgisine bakıp hangi şehirde ne zaman bulunduğunu çıkarıyoruz. Tarama tamamen telefonunda yapılır, hiçbir şey internete gönderilmez.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -208,7 +235,7 @@ struct AutoImportScreen: View {
             }
             .padding()
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            Spacer()
+        } action: {
             Button {
                 scanTask = Task { await model.start(store: store, app: app, context: context) }
             } label: {
@@ -217,7 +244,6 @@ struct AutoImportScreen: View {
             .buttonStyle(.primary)
             .accessibilityIdentifier("autoImport.start")
         }
-        .padding(24)
     }
 
     private func bullet(_ icon: String, _ text: String) -> some View {
@@ -310,8 +336,7 @@ struct AutoImportScreen: View {
     }
 
     private func finished(trips: Int, photos: Int, places: Int) -> some View {
-        VStack(spacing: 20) {
-            Spacer()
+        centeredPage(spacing: 20) {
             Image(systemName: "party.popper.fill")
                 .font(.system(size: 60))
                 .foregroundStyle(Theme.accent)
@@ -319,10 +344,12 @@ struct AutoImportScreen: View {
                 .symbolEffectsRemoved(Motion.isReduced)
             Text(trips > 0 ? "Gezilerin eklendi" : "Fotoğrafların eklendi")
                 .font(.largeTitle.weight(.bold))
+                .multilineTextAlignment(.center)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             Text("\(trips) gezi oluşturuldu, \(photos) fotoğraf/video eklendi" + (places > 0 ? ", \(places) yeni yer boyandı." : "."))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            Spacer()
+        } action: {
             Button {
                 app.showMap()
                 dismiss()
@@ -331,7 +358,6 @@ struct AutoImportScreen: View {
             }
             .buttonStyle(.primary)
         }
-        .padding(24)
     }
 }
 

@@ -912,4 +912,54 @@ final class AuditWalkthrough: XCTestCase {
             shot(app, "scan-no-results")
         }
     }
+
+    // MARK: T13 – first run: pick a home town (scrolling at large text sizes), then "Fotoğraflarımı tara" opens the
+    // scan once the welcome cover has gone, and the map's scan button still works afterwards
+
+    func testT13WelcomeScan() {
+        thread = "T13"
+        let app = launch(["-showWelcome"])
+        let name = el(app, "welcome.name")
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Elif")
+        app.swipeDown()
+        pause(0.5)
+        tap(el(app, "welcome.continue"))
+        pause(1.2)
+        shot(app, "home-step")
+        let izmir = app.buttons.matching(NSPredicate(format: "label CONTAINS 'İzmir'")).firstMatch
+        // Drag inside the visible content (above the pinned buttons), like a thumb would.
+        let window = app.windows.firstMatch
+        let pinnedTop = el(app, "welcome.homeContinue").frame.minY
+        func onScreen() -> Bool { izmir.exists && izmir.frame.maxY < pinnedTop && izmir.frame.minY > 0 }
+        for _ in 0..<8 where !onScreen() {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+            pause(0.6)
+        }
+        shot(app, "home-step-scrolled")
+        let reachable = onScreen()
+        let note = XCTAttachment(string: "İzmir chip reachable by scrolling: \(reachable)")
+        note.name = "T13-home-chip-reachable"
+        note.lifetime = .keepAlways
+        add(note)
+        XCTAssertTrue(reachable, "The home town chips can't be reached")
+        if reachable { izmir.tap() }
+        pause(0.5)
+        shot(app, "home-picked")
+        tap(el(app, "welcome.homeContinue"))
+        pause(1.2)
+        shot(app, "photos-step")
+        tap(el(app, "welcome.scan"))
+        let start = el(app, "autoImport.start")
+        XCTAssertTrue(start.waitForExistence(timeout: 6), "\"Fotoğraflarımı tara\" didn't open the scan")
+        pause(0.8)
+        shot(app, "scan-opened")
+        tap(app.buttons["Kapat"])
+        pause(1.2)
+        tap(el(app, "map.autoImport"))
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "The map's scan button didn't open the scan afterwards")
+        shot(app, "scan-from-map")
+    }
 }
