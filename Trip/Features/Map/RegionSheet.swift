@@ -25,6 +25,8 @@ struct RegionSheet: View {
         _wishMatches = Query(filter: #Predicate<WishlistItem> { $0.regionKey == key })
     }
 
+    @State private var headerHeight: CGFloat = 0
+
     private var mark: VisitedRegion? { matches.first }
     private var region: MapRegion? { store.region(ref) }
     private var trips: [Trip] { mark?.tripList ?? [] }
@@ -132,6 +134,13 @@ struct RegionSheet: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Whole-point height: with a fractional title height the rows below land between pixels and a 1 px
+        // seam of the sheet background shows between two trip rows.
+        .frame(minHeight: headerHeight, alignment: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            let rounded = height.rounded(.up)
+            if rounded != headerHeight { headerHeight = rounded }
+        }
     }
 
     private func subpackSection(_ sub: MapPack) -> some View {

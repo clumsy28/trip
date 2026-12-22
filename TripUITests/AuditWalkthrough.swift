@@ -349,6 +349,10 @@ final class AuditWalkthrough: XCTestCase {
         pause(1.2)
         shot(app, "profile")
         audit(app, "profile")
+        // Only the avatar and "Profil resmini düzenle" open the editor, not the rest of the header row.
+        app.staticTexts["Deniz Yılmaz"].firstMatch.tap()
+        pause(0.8)
+        XCTAssertFalse(el(app, "avatar.save").exists, "Tapping the name opened the avatar editor")
         let name = el(app, "profile.name")
         if tap(name) {
             name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + "Zeynep Ağaoğlu")
@@ -419,10 +423,26 @@ final class AuditWalkthrough: XCTestCase {
         app.swipeUp()
         pause()
         shot(app, "calendar-sheet-large")
-        let window = app.windows.firstMatch
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.3)).tap()
+        // March of this year has a seeded trip: tap that cell (3rd of 12) and follow the link to the trip.
+        let year = Calendar.current.component(.year, from: .now)
+        let row = el(app, "calendarSheet.year.\(year)")
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "No row for \(year) in the calendar sheet")
+        let f = row.frame
+        let yearWidth: CGFloat = 34, countWidth: CGFloat = 20, gap: CGFloat = 4
+        let cell = (f.width - yearWidth - countWidth - gap * 13) / 12
+        let x = yearWidth + gap + (cell + gap) * 2 + cell / 2
+        row.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: f.height / 2)).tap()
         pause(0.8)
         shot(app, "calendar-sheet-month")
+        let link = el(app, "calendarSheet.trip")
+        XCTAssertTrue(link.waitForExistence(timeout: 3), "Tapping a month with a trip didn't list it")
+        if link.exists {
+            link.tap()
+            pause(1)
+            shot(app, "calendar-trip-detail")
+            app.navigationBars.buttons.firstMatch.tap()
+            pause(0.8)
+        }
         app.swipeUp()
         pause()
         shot(app, "calendar-sheet-scrolled")

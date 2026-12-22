@@ -292,6 +292,7 @@ struct CalendarYearRow: View {
     let year: Int
     let row: TripStats.YearCount?
     @Binding var selected: CalendarMonth?
+    var idPrefix = "calendar"
 
     @ScaledMetric(relativeTo: .caption) private var yearWidth: CGFloat = 34
     @ScaledMetric(relativeTo: .caption) private var countWidth: CGFloat = 20
@@ -319,6 +320,15 @@ struct CalendarYearRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(CalendarText.accessibilityLabel(year: year, row: row))
+        // VoiceOver can't tap a single cell of the combined row; each month with trips is an action instead.
+        .accessibilityActions {
+            ForEach(Array((row?.months ?? []).enumerated()).filter { $0.element > 0 }.map(\.offset), id: \.self) { m in
+                Button("\(CalendarText.monthNames[m]) gezilerini göster") {
+                    selected = CalendarMonth(year: year, month: m + 1)
+                }
+            }
+        }
+        .accessibilityIdentifier("\(idPrefix).year.\(year)")
     }
 
     private func cell(_ month: CalendarMonth, count: Int, now: DateComponents) -> some View {
@@ -391,14 +401,14 @@ struct TripCalendarCard: View {
 
             VStack(spacing: 6) {
                 CalendarMonthHeader()
-                ForEach(years.all.prefix(Self.cardYears), id: \.self) { year in
+                ForEach(cardYears(years), id: \.self) { year in
                     CalendarYearRow(year: year, row: years.byYear[year], selected: $selected)
                 }
             }
 
             footer
 
-            if years.all.count > Self.cardYears {
+            if years.all.count > cardYears(years).count {
                 Divider()
                 Button {
                     showAllYears = true
@@ -446,6 +456,13 @@ struct TripCalendarCard: View {
         }
     }
 
+    /// The latest year with a trip and the two years before it (gap years included). Someone whose last trip was
+    /// years ago sees that trip here, not three empty rows; the sheet still lists every year up to now.
+    private func cardYears(_ years: CalendarYears) -> [Int] {
+        let start = years.all.firstIndex { years.byYear[$0] != nil } ?? 0
+        return Array(years.all[start...].prefix(Self.cardYears))
+    }
+
     /// Month (0-based) with the most trips across all years, if any month stands out.
     private var busiestMonthTitle: String? {
         var totals = Array(repeating: 0, count: 12)
@@ -473,7 +490,8 @@ struct TripCalendarSheet: View {
                 LazyVStack(spacing: 6, pinnedViews: [.sectionHeaders]) {
                     Section {
                         ForEach(years.all, id: \.self) { year in
-                            CalendarYearRow(year: year, row: years.byYear[year], selected: $selected)
+                            CalendarYearRow(year: year, row: years.byYear[year], selected: $selected,
+                                            idPrefix: "calendarSheet")
                         }
                     } header: {
                         CalendarMonthHeader()
@@ -533,6 +551,7 @@ struct TripCalendarSheet: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("calendarSheet.trip")
                     }
                     if inMonth.count > 3 {
                         Text("+\(inMonth.count - 3) gezi daha")

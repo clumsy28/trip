@@ -47,6 +47,9 @@ struct ProfileScreen: View {
                             .padding(.horizontal, 12)
                             .contentShape(Rectangle())
                     }
+                    // Borderless (like the avatar's plain style): in a Form row, default-style buttons make the whole
+                    // row one tap target, so tapping the name or the counters would open the editor too.
+                    .buttonStyle(.borderless)
                     .tint(Theme.accentText)
                     .padding(.top, 2)
                     .accessibilityIdentifier("profile.editAvatar")
