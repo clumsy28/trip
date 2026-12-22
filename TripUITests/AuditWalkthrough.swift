@@ -540,11 +540,16 @@ final class AuditWalkthrough: XCTestCase {
             shot(app, "photo-trip-detail-scrolled")
             app.swipeDown()
             pause(1)
-            let firstPhoto = app.scrollViews.firstMatch.images.firstMatch
-            if firstPhoto.exists {
-                firstPhoto.tap()
+            pause(1)
+            // Grid cells are labelled "Fotoğraf, <date>" / "Video, <date>".
+            let firstPhoto = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH 'Fotoğraf,' OR label BEGINSWITH 'Video,'")).firstMatch
+            if tap(firstPhoto) {
                 pause(1.5)
                 shot(app, "media-viewer")
+                XCTAssertTrue(app.buttons["Kapat"].waitForExistence(timeout: 3), "Media viewer didn't open")
+                app.buttons["Kapat"].tap()
+                pause(1)
             }
         }
     }
