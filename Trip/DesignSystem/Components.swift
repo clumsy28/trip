@@ -155,6 +155,8 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(label)
             .labelStyle(.titleAndIcon)
             .multilineTextAlignment(.center)
+            // Past this a long word ("Fotoğraflarımı tara") broke mid-word inside the capsule.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             // Side room so the capsule's round ends never cut into the text.
             .padding(.horizontal, 24)
             .frame(maxWidth: compact ? nil : .infinity)

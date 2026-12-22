@@ -44,7 +44,7 @@ struct TripDetailScreen: View {
             // Deleted somewhere else: draw nothing from the deleted model while the screen closes. The list's own
             // background, so the page sliding away as you come back to the tab doesn't flash white.
             if current.isEmpty && !deleting {
-                Theme.background
+                Theme.background.ignoresSafeArea()
             } else {
                 detail
             }

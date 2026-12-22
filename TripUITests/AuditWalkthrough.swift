@@ -956,6 +956,13 @@ final class AuditWalkthrough: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 6), "\"Fotoğraflarımı tara\" didn't open the scan")
         pause(0.8)
         shot(app, "scan-opened")
+        // At large sizes the rules sit below the fold: they should scroll up from under the pinned button.
+        for _ in 0..<2 {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+            pause(0.8)
+        }
+        shot(app, "scan-scrolled")
         tap(app.buttons["Kapat"])
         pause(1.2)
         tap(el(app, "map.autoImport"))
