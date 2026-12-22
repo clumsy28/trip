@@ -10,7 +10,8 @@ import UIKit
 ///   panning the map) – motion there only makes the app feel slow.
 /// - Everything is a spring or an interruptible transaction, so a quick second tap retargets instead of
 ///   restarting.
-/// - With Reduce Motion on, movement and scaling become a plain cross-fade.
+/// - With Reduce Motion on, transitions that slide, scale or zoom become a cross-fade, fills and bounces are
+///   skipped, and the remaining in-place layout changes (a list closing a gap) use a short 0.2 s ease.
 enum Motion {
     /// Chips, rows, labels, sections changing inside a screen.
     static let standard = Animation.snappy(duration: 0.3, extraBounce: 0)

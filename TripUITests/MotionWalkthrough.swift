@@ -175,4 +175,48 @@ final class MotionWalkthrough: XCTestCase {
         step("welcome-step-photos", settle: 1.6) { el(app, "welcome.homeContinue").tap() }
         step("welcome-finish", settle: 2) { el(app, "welcome.manual").tap() }
     }
+
+    /// The zoom transition gives the viewer the system's interactive dismiss; the photo's own pinch-to-zoom must
+    /// still win. Needs the simulator's geotagged test photos (İzmir trip).
+    func testM8ViewerGestures() throws {
+        let app = launch(["-autoImport"])
+        let apply = el(app, "autoImport.apply")
+        try XCTSkipUnless(apply.waitForExistence(timeout: 40), "No geotagged test photos")
+        apply.tap()
+        tapWhenReady(app.buttons["Haritada gör"])
+        pause(1.2)
+        app.tabBars.buttons["Geziler"].tap()
+        tapWhenReady(app.staticTexts["İzmir · Ağustos 2025"])
+        pause(1.5)
+        app.swipeUp()
+        pause(1.2)
+        let photo = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Fotoğraf,'")).firstMatch
+        guard photo.waitForExistence(timeout: 5) else { return XCTFail("No photo cell") }
+        photo.tap()
+        let close = app.buttons["Kapat"]
+        XCTAssertTrue(close.waitForExistence(timeout: 3))
+        pause(1.2)
+        let page = app.windows.firstMatch
+        step("viewer-pinch-out", settle: 1.5) { page.pinch(withScale: 2.5, velocity: 2) }
+        XCTAssertTrue(close.exists, "Pinching out closed the viewer")
+        step("viewer-drag-zoomed", settle: 1.5) {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                .press(forDuration: 0.1, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+        }
+        print("MOTION-STATE|after-drag-zoomed|viewer-open=\(close.exists)")
+        XCTAssertTrue(close.exists, "Dragging a zoomed photo closed the viewer instead of panning")
+        if !close.exists { return }
+        step("viewer-pinch-in-zoomed", settle: 1.5) { page.pinch(withScale: 0.4, velocity: -2) }
+        print("MOTION-STATE|after-pinch-in-zoomed|viewer-open=\(close.exists)")
+        if !close.exists { return }
+        step("viewer-pinch-in-fit", settle: 1.5) { page.pinch(withScale: 0.4, velocity: -2) }
+        print("MOTION-STATE|after-pinch-in-fit|viewer-open=\(close.exists)")
+        if !close.exists { return }
+        step("viewer-drag-down", settle: 1.5) {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+                .press(forDuration: 0.1, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        }
+        print("MOTION-STATE|after-drag-down|viewer-open=\(close.exists)")
+    }
 }

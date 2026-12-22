@@ -24,7 +24,7 @@ struct MediaViewer: View {
                         if item.kind == .video, let id = item.assetIdentifier {
                             VideoPage(assetID: id)
                         } else {
-                            ZoomablePhoto(media: item)
+                            ZoomablePhoto(media: item, isZoomed: $isZoomed)
                         }
                     }
                     .tag(item.id)
@@ -32,7 +32,10 @@ struct MediaViewer: View {
             }
             .tabViewStyle(.page(indexDisplayMode: items.count > 1 ? .automatic : .never))
             .ignoresSafeArea()
-            .onChange(of: selection) { _, new in current?.wrappedValue = new }
+            .onChange(of: selection) { _, new in
+                current?.wrappedValue = new
+                isZoomed = false
+            }
 
             HStack {
                 Button {
@@ -57,13 +60,21 @@ struct MediaViewer: View {
             }
             .padding()
         }
+        // Opened with a zoom transition, the viewer can be dragged down to close (like Photos) – but not while a
+        // photo is zoomed in: then a drag moves around the photo.
+        .interactiveDismissDisabled(isZoomed)
     }
+
+    @State private var isZoomed = false
 }
 
 private struct ZoomablePhoto: View {
     let media: TripMedia
+    @Binding var isZoomed: Bool
     @State private var scale: CGFloat = 1
     @State private var lastScale: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var lastOffset: CGSize = .zero
 
     var body: some View {
         GeometryReader { geo in
@@ -72,16 +83,54 @@ private struct ZoomablePhoto: View {
                            targetSize: CGSize(width: geo.size.width * 1.5, height: geo.size.height * 1.5),
                            contentMode: .fit)
                 .scaleEffect(scale)
+                .offset(offset)
                 .frame(width: geo.size.width, height: geo.size.height)
+                .contentShape(Rectangle())
                 .gesture(
                     MagnifyGesture()
-                        .onChanged { scale = max(1, min(5, lastScale * $0.magnification)) }
-                        .onEnded { _ in lastScale = scale }
+                        .onChanged { value in
+                            scale = max(1, min(5, lastScale * value.magnification))
+                            offset = clamped(lastOffset, in: geo.size)
+                        }
+                        .onEnded { _ in settle(in: geo.size) }
                 )
+                // Only while zoomed: at fit size the drag belongs to paging and to drag-down-to-close.
+                .simultaneousGesture(scale > 1.01 ? pan(in: geo.size) : nil)
                 .onTapGesture(count: 2) {
-                    withMotion { scale = scale > 1 ? 1 : 2.5; lastScale = scale }
+                    withMotion {
+                        scale = scale > 1 ? 1 : 2.5
+                        offset = .zero
+                    }
+                    settle(in: geo.size)
                 }
         }
+        .onDisappear { isZoomed = false }
+    }
+
+    private func pan(in size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                offset = clamped(CGSize(width: lastOffset.width + value.translation.width,
+                                        height: lastOffset.height + value.translation.height), in: size)
+            }
+            .onEnded { _ in lastOffset = offset }
+    }
+
+    /// Keeps the zoomed photo covering the screen: it can't be dragged past its own edges.
+    private func clamped(_ proposed: CGSize, in size: CGSize) -> CGSize {
+        let maxX = max(0, (size.width * scale - size.width) / 2)
+        let maxY = max(0, (size.height * scale - size.height) / 2)
+        return CGSize(width: min(maxX, max(-maxX, proposed.width)), height: min(maxY, max(-maxY, proposed.height)))
+    }
+
+    private func settle(in size: CGSize) {
+        lastScale = scale
+        if scale <= 1.01 {
+            withMotion { scale = 1; offset = .zero }
+            lastScale = 1
+        }
+        lastOffset = clamped(offset, in: size)
+        isZoomed = scale > 1.01
     }
 }
 
