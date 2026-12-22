@@ -21,7 +21,12 @@ struct MapCanvasView: View {
     @State private var zoom: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var pinchStart: (zoom: CGFloat, offset: CGSize)?
-    @State private var dragStart: CGSize?
+    /// Offset that the drag's translation is added to. Taken afresh when a drag starts or a pinch ends with a
+    /// finger still down, so the map doesn't jump by the distance the fingers moved during the pinch.
+    @State private var dragBase: CGSize?
+    /// Reset by SwiftUI however a gesture ends, also when it's cancelled and `onEnded` never runs.
+    @GestureState private var pinching = false
+    @GestureState private var dragging = false
     @State private var painting: (index: Int, start: Date)?
 
     var body: some View {
@@ -57,6 +62,8 @@ struct MapCanvasView: View {
                 // Zoom changes come from the pinch (no transaction), so the button's appearance animates here.
                 .motionAnimation(Motion.quick, value: zoom > 1.05)
             }
+            .onChange(of: pinching) { _, active in if !active { pinchStart = nil } }
+            .onChange(of: dragging) { _, active in if !active { endDrag() } }
             .onChange(of: paintEvent) { _, event in startPainting(event) }
             .onAppear {
                 #if DEBUG
@@ -107,8 +114,11 @@ struct MapCanvasView: View {
 
         let regions = map.projected.regions
         let paintProgress = painting.map { min(1, now.timeIntervalSince($0.start) / 0.9) }
+        // Zoomed in, most regions are off screen: skip them (the visible rect in unit space, with a margin).
+        let visible = CGRect(origin: .zero, size: size).insetBy(dx: -8, dy: -8).applying(t.inverted())
 
         for (i, region) in regions.enumerated() {
+            guard map.rects[i].intersects(visible) || painting?.index == i else { continue }
             let fill = fills[region.id] ?? Theme.land
             if let painting, painting.index == i, let p = paintProgress {
                 // Pop: grow slightly and settle back while the color fades in.
@@ -124,10 +134,10 @@ struct MapCanvasView: View {
             }
         }
 
-        drawWishes(in: &mapCtx, scale: scale)
+        drawWishes(in: &mapCtx, scale: scale, visible: visible)
 
         let hairline = 0.9 / scale
-        for path in map.paths {
+        for (i, path) in map.paths.enumerated() where map.rects[i].intersects(visible) {
             mapCtx.stroke(path, with: .color(Theme.border), lineWidth: hairline)
         }
 
@@ -147,11 +157,11 @@ struct MapCanvasView: View {
 
     /// Light lavender wash plus diagonal stripes, clipped to each wished region. Stripe spacing and width are
     /// fixed in screen points, so the pattern looks the same at every zoom level.
-    private func drawWishes(in ctx: inout GraphicsContext, scale: CGFloat) {
+    private func drawWishes(in ctx: inout GraphicsContext, scale: CGFloat, visible: CGRect) {
         guard !hatched.isEmpty else { return }
         let spacing = 5.5 / scale
         for id in hatched {
-            guard let i = map.indexByID[id] else { continue }
+            guard let i = map.indexByID[id], map.rects[i].intersects(visible) else { continue }
             let path = map.paths[i]
             let b = map.projected.regions[i].bounds
             var layer = ctx
@@ -174,8 +184,11 @@ struct MapCanvasView: View {
     private func drawLabels(in ctx: inout GraphicsContext, transform t: CGAffineTransform, scale: CGFloat) {
         let isWorld = map.pack.parentRegionID == nil
         let minSize: CGFloat = isWorld ? 90 : 52
+        // Labels are centered on their point; one whose center is this far off screen can't show.
+        let visible = ctx.clipBoundingRect.insetBy(dx: -120, dy: -30)
         for region in map.projected.regions where CGFloat(region.size) * scale >= minSize {
-            guard let name = map.pack.region(region.id)?.name else { continue }
+            let point = CGPoint(x: region.label.x, y: region.label.y).applying(t)
+            guard visible.contains(point), let name = map.pack.region(region.id)?.name else { continue }
             let screenWidth = CGFloat(region.mainBounds.width) * scale
             let fontSize = min(isWorld ? 11 : 13, 8 + CGFloat(region.size) * scale / 40)
             let resolved = ctx.resolve(
@@ -184,7 +197,7 @@ struct MapCanvasView: View {
                     .foregroundStyle(Color.primary.opacity(0.62)))
             // Only label regions wide enough to hold their name.
             guard resolved.measure(in: CGSize(width: 1000, height: 100)).width <= screenWidth * 0.8 else { continue }
-            ctx.draw(resolved, at: CGPoint(x: region.label.x, y: region.label.y).applying(t))
+            ctx.draw(resolved, at: point)
         }
     }
 
@@ -202,9 +215,11 @@ struct MapCanvasView: View {
 
     private func magnifyGesture(size: CGSize) -> some Gesture {
         MagnifyGesture()
+            .updating($pinching) { _, active, _ in active = true }
             .onChanged { value in
                 let start = pinchStart ?? (zoom, offset)
                 if pinchStart == nil { pinchStart = start }
+                dragBase = nil
                 let newZoom = min(maxZoom, max(1, start.zoom * value.magnification))
                 // Keep the point under the fingers fixed.
                 let k = newZoom / start.zoom
@@ -219,18 +234,22 @@ struct MapCanvasView: View {
 
     private func dragGesture(size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 6)
+            .updating($dragging) { _, active, _ in active = true }
             .onChanged { value in
                 guard pinchStart == nil else { return }
-                let start = dragStart ?? offset
-                if dragStart == nil { dragStart = start }
-                offset = clampedOffset(CGSize(width: start.width + value.translation.width,
-                                              height: start.height + value.translation.height),
+                let base = dragBase ?? CGSize(width: offset.width - value.translation.width,
+                                              height: offset.height - value.translation.height)
+                if dragBase == nil { dragBase = base }
+                offset = clampedOffset(CGSize(width: base.width + value.translation.width,
+                                              height: base.height + value.translation.height),
                                        size: size, zoom: zoom)
             }
-            .onEnded { _ in
-                dragStart = nil
-                if zoom <= 1.01 { withMotion { offset = .zero } }
-            }
+            .onEnded { _ in endDrag() }
+    }
+
+    private func endDrag() {
+        dragBase = nil
+        if zoom <= 1.01, offset != .zero { withMotion { offset = .zero } }
     }
 
     private func startPainting(_ event: PaintEvent?) {

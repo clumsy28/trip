@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import Photos
 import PhotosUI
 import Synchronization
@@ -18,6 +19,13 @@ nonisolated enum PhotoLibrary {
 
     static func asset(_ id: String) -> PHAsset? {
         PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
+    }
+
+    /// Width ÷ height of a library photo, without loading the image. Off the main actor (PhotoKit fetch).
+    @concurrent
+    static func aspectRatio(of id: String) async -> CGFloat? {
+        guard canRead, let asset = asset(id), asset.pixelWidth > 0, asset.pixelHeight > 0 else { return nil }
+        return CGFloat(asset.pixelWidth) / CGFloat(asset.pixelHeight)
     }
 
     static func sample(from asset: PHAsset) -> PhotoSample {
@@ -247,6 +255,19 @@ nonisolated enum ImageDecoding {
             if let thumbnail = await image.byPreparingThumbnail(ofSize: size) { return thumbnail }
         }
         return await image.byPreparingForDisplay() ?? image
+    }
+
+    /// Width ÷ height as displayed (EXIF rotation applied), read from the image header without decoding.
+    @concurrent
+    static func aspectRatio(of data: Data) async -> CGFloat? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
+              let height = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
+              width > 0, height > 0 else { return nil }
+        // Orientations 5–8 are rotated by 90°.
+        let rotated = ((props[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1) >= 5
+        return CGFloat(rotated ? height / width : width / height)
     }
 }
 

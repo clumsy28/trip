@@ -98,6 +98,8 @@ enum LaunchOptions {
     /// `-seedYears 12` fills the store with trips spread over that many years (a two-year gap in the middle
     /// when there are 6 or more) – for the trip calendar's long-history layout.
     static var seedYears: Int? { value(after: "-seedYears").flatMap(Int.init) }
+    /// `-seedPhotos` (with `-seedDemoData`) adds three drawn photos to a sample trip, for the photo viewer.
+    static var seedPhotos: Bool { arguments.contains("-seedPhotos") }
     /// `-tripsMode wishlist` opens the trips tab on the wishlist.
     static var tripsMode: String? { value(after: "-tripsMode") }
     /// `-reduceMotion` behaves as if Reduce Motion were on (motion walkthrough; the simulator setting needs a reboot).

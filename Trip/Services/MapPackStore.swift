@@ -68,6 +68,8 @@ struct RenderableMap {
     let pack: MapPack
     let projected: ProjectedMap
     let paths: [Path]
+    /// Each region's bounding box in unit space, to skip what's off screen while zoomed in.
+    let rects: [CGRect]
     let indexByID: [String: Int]
 
     init(pack: MapPack) {
@@ -81,6 +83,9 @@ struct RenderableMap {
                 path.closeSubpath()
             }
             return path
+        }
+        rects = projected.regions.map { region in
+            CGRect(x: region.bounds.minX, y: region.bounds.minY, width: region.bounds.width, height: region.bounds.height)
         }
         var index: [String: Int] = [:]
         for (i, r) in projected.regions.enumerated() { index[r.id] = i }

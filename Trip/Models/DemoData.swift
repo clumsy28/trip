@@ -2,6 +2,7 @@
 import Foundation
 import SwiftData
 import TripCore
+import UIKit
 
 /// Sample trips for previews, screenshots and manual testing (`-seedDemoData`).
 enum DemoData {
@@ -67,7 +68,48 @@ enum DemoData {
             guard context.wish(for: ref) == nil else { continue }
             context.insert(WishlistItem(ref: ref, addedAt: .now.addingTimeInterval(-Double(daysAgo) * 86400)))
         }
+        if LaunchOptions.seedPhotos { attachTestPhotos(into: context) }
         try? context.save()
+    }
+
+    /// `-seedPhotos`: three drawn photos (landscape, portrait, square) on "Mardin", the trip `-openTrip` opens.
+    /// Stored as image data, so the photo viewer can be tested without anything in the photo library; a numbered
+    /// grid shows every zoom and pan in a screen recording.
+    private static func attachTestPhotos(into context: ModelContext) {
+        let descriptor = FetchDescriptor<Trip>(predicate: #Predicate { $0.title == "Mardin" })
+        guard let trip = try? context.fetch(descriptor).first else { return }
+        let sizes = [CGSize(width: 1600, height: 1200), CGSize(width: 1200, height: 1600), CGSize(width: 1400, height: 1400)]
+        let hues: [CGFloat] = [0.55, 0.08, 0.33]
+        for (i, size) in sizes.enumerated() {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                UIColor(hue: hues[i], saturation: 0.35, brightness: 0.95, alpha: 1).setFill()
+                ctx.fill(CGRect(origin: .zero, size: size))
+                UIColor(white: 0, alpha: 0.25).setStroke()
+                let step: CGFloat = 100
+                for x in stride(from: 0, through: size.width, by: step) {
+                    ctx.cgContext.move(to: CGPoint(x: x, y: 0)); ctx.cgContext.addLine(to: CGPoint(x: x, y: size.height))
+                }
+                for y in stride(from: 0, through: size.height, by: step) {
+                    ctx.cgContext.move(to: CGPoint(x: 0, y: y)); ctx.cgContext.addLine(to: CGPoint(x: size.width, y: y))
+                }
+                ctx.cgContext.setLineWidth(3)
+                ctx.cgContext.strokePath()
+                let label = NSAttributedString(string: "\(i + 1)", attributes: [
+                    .font: UIFont.systemFont(ofSize: 420, weight: .bold), .foregroundColor: UIColor(white: 0, alpha: 0.55),
+                ])
+                let labelSize = label.size()
+                label.draw(at: CGPoint(x: (size.width - labelSize.width) / 2, y: (size.height - labelSize.height) / 2))
+            }
+            let day = Calendar.current.date(byAdding: .day, value: i, to: trip.startDate) ?? trip.startDate
+            let media = TripMedia(assetIdentifier: nil, kind: .photo, captureDate: day, location: nil,
+                                  imageData: image.jpegData(compressionQuality: 0.8))
+            media.thumbnailData = image.preparingThumbnail(of: CGSize(width: 240, height: 240 * size.height / size.width))?
+                .jpegData(compressionQuality: 0.7)
+            context.insert(media)
+            media.trip = trip
+        }
     }
 
     /// Trips over `years` years ending this year, 1–3 a year in varying months; with 6+ years the two years in

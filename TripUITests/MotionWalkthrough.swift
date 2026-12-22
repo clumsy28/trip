@@ -219,4 +219,106 @@ final class MotionWalkthrough: XCTestCase {
         }
         print("MOTION-STATE|after-drag-down|viewer-open=\(close.exists)")
     }
+
+    /// Photo viewer gestures on drawn test photos (landscape, portrait, square): pinch around the fingers, pan
+    /// within the photo's own edges (with a rubber band), double-tap to a spot and back, then paging and
+    /// drag-down-to-close at fit size. A zoomed photo keeps sideways drags for panning: it doesn't page.
+    func testM9ViewerGestures() {
+        let app = launch(["-seedDemoData", "-seedPhotos", "-initialTab", "trips", "-openTrip"])
+        let cell = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Fotoğraf,'")).firstMatch
+        guard cell.waitForExistence(timeout: 10) else { return XCTFail("No photo cell") }
+        pause(1)
+        if !cell.isHittable { app.swipeUp(); pause(1) }
+        cell.tap()
+        let close = app.buttons["Kapat"]
+        XCTAssertTrue(close.waitForExistence(timeout: 3))
+        pause(1.2)
+        let page = app.windows.firstMatch
+        let indicator = app.pageIndicators.firstMatch
+        let photo = el(app, "viewer.photo")
+        func state(_ name: String) {
+            // TRIP_MOTION_SNAPS=<host folder>: a screenshot of each settled state, for checking edges by eye.
+            if let dir = ProcessInfo.processInfo.environment["TRIP_MOTION_SNAPS"] {
+                try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
+            }
+            let zoomed = photo.exists ? (photo.value as? String ?? "") : "?"
+            let pageText = indicator.exists ? (indicator.value as? String ?? "") : "?"
+            print("MOTION-STATE|\(name)|page=\(pageText)|zoom=\(zoomed)|open=\(close.exists)")
+        }
+        func isZoomed() -> Bool { (photo.value as? String) == "Yakınlaştırılmış" }
+        func drag(_ from: CGVector, _ to: CGVector) {
+            page.coordinate(withNormalizedOffset: from)
+                .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: to))
+        }
+        let firstPage = indicator.value as? String
+
+        // Photo 1, landscape.
+        step("viewer-pinch-out", settle: 1.5) { page.pinch(withScale: 2.5, velocity: 2) }
+        state("zoomed")
+        XCTAssertTrue(isZoomed())
+        step("viewer-drag-left-zoomed", settle: 1.5) { drag(CGVector(dx: 0.7, dy: 0.5), CGVector(dx: 0.3, dy: 0.5)) }
+        XCTAssertEqual(indicator.value as? String, firstPage, "A sideways drag on a zoomed photo turned the page")
+        // Far past the top-left corner: it gives a little, then settles with the photo's corner at the screen's
+        // edge (a landscape photo is shorter than the screen, so it stays centered vertically).
+        step("viewer-pan-to-edge-landscape", settle: 1.5) { drag(CGVector(dx: 0.15, dy: 0.2), CGVector(dx: 0.95, dy: 0.9)) }
+        state("landscape-edge")
+        XCTAssertTrue(close.exists, "Dragging a zoomed photo closed the viewer")
+        step("viewer-pinch-more", settle: 1.5) { page.pinch(withScale: 1.6, velocity: 1) }
+        step("viewer-double-tap-fit", settle: 1.5) { page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap() }
+        state("fit")
+        XCTAssertFalse(isZoomed())
+        step("viewer-double-tap-spot", settle: 1.5) { page.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45)).doubleTap() }
+        XCTAssertTrue(isZoomed())
+        step("viewer-double-tap-back", settle: 1.5) { page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap() }
+
+        // At fit size a sideways swipe pages: photo 2, portrait.
+        step("viewer-page-at-fit", settle: 1.5) { page.swipeLeft() }
+        state("page-2")
+        XCTAssertNotEqual(indicator.value as? String, firstPage, "A swipe at fit size didn't turn the page")
+        step("viewer-pinch-out-portrait", settle: 1.5) { page.pinch(withScale: 2.5, velocity: 2) }
+        step("viewer-pan-to-edge-portrait", settle: 1.5) { drag(CGVector(dx: 0.9, dy: 0.85), CGVector(dx: 0.1, dy: 0.1)) }
+        state("portrait-edge")
+        step("viewer-double-tap-fit-portrait", settle: 1.5) { page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap() }
+
+        if (ProcessInfo.processInfo.environment["TRIP_MOTION_ARGS"] ?? "").contains("-reduceMotion") {
+            // The cross-fade presentation used with Reduce Motion has no drag-down-to-close: the button closes it.
+            step("viewer-close-button", settle: 1.5) { close.tap() }
+        } else {
+            // At fit size a drag down closes the viewer into the photo's thumbnail.
+            step("viewer-drag-down-at-fit", settle: 1.5) {
+                page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+                    .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)),
+                           withVelocity: .fast, thenHoldForDuration: 0)
+            }
+        }
+        state("closed")
+        XCTAssertFalse(close.exists, "The viewer didn't close")
+    }
+
+    /// Map pinch and pan on both packs, zoomed far in (labels and stripes are the expensive part to draw).
+    func testM10MapGestures() {
+        let app = launch(["-seedDemoData"])
+        let canvas = el(app, "map.canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        pause(1.5)
+        for pack in ["Dünya", "Türkiye"] {
+            app.segmentedControls.buttons[pack].tap()
+            pause(1.2)
+            step("map-\(pack)-pinch-out", settle: 0.8) {
+                canvas.pinch(withScale: 3, velocity: 3)
+                canvas.pinch(withScale: 3, velocity: 3)
+            }
+            step("map-\(pack)-pan", settle: 0.8) {
+                for (dx, dy) in [(0.8, 0.5), (0.2, 0.5), (0.5, 0.8), (0.5, 0.2)] {
+                    canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                        .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy)),
+                               withVelocity: 300, thenHoldForDuration: 0)
+                }
+            }
+            step("map-\(pack)-pinch-in", settle: 0.8) {
+                canvas.pinch(withScale: 0.2, velocity: -3)
+            }
+        }
+    }
 }

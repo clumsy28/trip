@@ -20,7 +20,7 @@ Gezdiğin yerleri haritada boyayan, her şehre tarihli geziler, fotoğraflar, vi
 - **Saniyeler içinde hesap:** Ad ve avatar seç, memleketini işaretle, istersen fotoğraflarını tarat. Şifre ve e-posta yok; hesap cihazda tutulur. Profil resmini sonra emoji ya da fotoğraf olarak değiştirebilirsin; fotoğrafı daire içinde kaydırıp yakınlaştırarak yerleştirirsin.
 - **Harita seç:** Türkiye (81 il) veya Dünya (BM'nin 195 ülkesi). Gezdikçe harita boyanır; renk koyuluğu gezi sayısını gösterir (1 / 2 / 3+), memleketin mavi görünür. Türkiye'de bir il gezince dünya haritasında Türkiye de boyanır.
 - **İşaretle ve gezi aç:** Bir ile/ülkeye dokun (ya da ara), "gittim" diye işaretle, aynı yere farklı tarihlerde istediğin kadar gezi ekle.
-- **Fotoğraf, video, not:** Galeriden medya ekle, notlar yaz, kapak fotoğrafı seç. Önce fotoğraf seçersen yer ve tarihler fotoğraflardan otomatik dolar.
+- **Fotoğraf, video, not:** Galeriden medya ekle, notlar yaz, kapak fotoğrafı seç. Önce fotoğraf seçersen yer ve tarihler fotoğraflardan otomatik dolar. Tam ekranda iki parmakla parmaklarının olduğu yere, çift dokunuşla dokunduğun yere yakınlaşırsın; büyütülmüş fotoğrafı parmakla gezersin, fotoğrafın kenarında hafifçe esneyip geri döner.
 - **Hedeflerim:** Gitmek istediğin il ve ülkeleri ekle; haritada çizgili görünürler, gidince "Gittiklerin" bölümüne geçerler.
 - **İlerleme ve grafikler:** İl/ülke sayısına veya yüzölçümüne göre yüzde, 7 coğrafi bölge / kıta bazında ilerleme, yıl × ay gezi takvimi (kartta son 3 yıl, "Tüm yılları gör" ile bütün geçmiş), öne çıkanlar (en çok gidilen, en uzun gezi, son keşif…).
 - **Fotoğraflardan otomatik gezi bulma:** Galerideki konum + tarih bilgisinden gezileri çıkarır, sen onaylarsın.
@@ -54,7 +54,7 @@ Tools/make_test_photos.swift   simülatör için GPS/tarihli test fotoğrafları
 TripUITests/              uçtan uca UI testleri
 ```
 
-- Harita `Canvas` ile çizilir; geometri bir kez "birim uzaya" projekte edilir, yakınlaştırma/kaydırma yalnızca dönüşümü değiştirir (her zoomda keskin çizgiler).
+- Harita `Canvas` ile çizilir; geometri bir kez "birim uzaya" projekte edilir, yakınlaştırma/kaydırma yalnızca dönüşümü değiştirir (her zoomda keskin çizgiler). Yakınlaşınca ekran dışında kalan il/ülkeler ve adları hiç çizilmez.
 - Fotoğraflar kopyalanmaz: `PHAsset` kimliği + küçük bir önizleme saklanır. Galeriye referans verilemezse (ör. erişim kapalı) küçültülmüş kopya saklanır.
 - Yeni harita eklemek = `Tools/geodata` ile yeni bir paket JSON'u üretip `MapPackStore.bundledPackIDs`'e eklemek.
 
@@ -90,7 +90,7 @@ xcrun simctl privacy booted grant photos com.clumsy28.trip
 
 ### Debug başlatma argümanları
 
-`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-appearance dark|light` (simülatör ayarından bağımsız koyu/açık mod), `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`, `-seedYears 20` (takvim için 20 yıla yayılmış geziler, ortada boş yıllarla), `-reduceMotion` (Hareketi Azalt açıkmış gibi davranır; uygulamanın kendi geçişleri için).
+`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-appearance dark|light` (simülatör ayarından bağımsız koyu/açık mod), `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`, `-seedYears 20` (takvim için 20 yıla yayılmış geziler, ortada boş yıllarla), `-reduceMotion` (Hareketi Azalt açıkmış gibi davranır; uygulamanın kendi geçişleri için), `-seedPhotos` (`-seedDemoData` ile: Mardin gezisine üç çizilmiş test fotoğrafı; fotoğraf görüntüleyici galeri olmadan da denenir).
 
 ### Ekran ekran gezinti (UX denetimi)
 
@@ -112,6 +112,8 @@ TEST_RUNNER_TRIP_MOTION=1 xcodebuild test -project Trip.xcodeproj -scheme Trip \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:TripUITests/MotionWalkthrough
 # Hareketi Azalt ile: TEST_RUNNER_TRIP_MOTION_ARGS="-reduceMotion"
 ```
+
+M6 ve M8 simülatörün galerisindeki test fotoğraflarını (`Tools/make_test_photos.swift`) ister. M9 fotoğraf görüntüleyicinin hareketlerini (pinch, çift dokunuş, büyütülmüşken kaydırma, kenarda esneme) `-seedPhotos` ile çizilmiş fotoğraflarda dener, her simülatörde çalışır; M10 haritayı iki pakette de yakınlaştırıp kaydırır.
 
 ### Harita verisini yeniden üretmek
 

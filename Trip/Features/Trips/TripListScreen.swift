@@ -188,7 +188,8 @@ struct TripListScreen: View {
             .listRowBackground(Color.clear)
         } else {
             if key.isEmpty {
-                Section { wishSummary(total: wishes.count, fulfilled: wishes.filter(isFulfilled).count) }
+                // No search here, so `open` is every wish not reached yet.
+                Section { wishSummary(total: wishes.count, fulfilled: done.count, oldestOpen: open.min { $0.addedAt < $1.addedAt }) }
             }
             if shown.isEmpty {
                 ContentUnavailableView.search(text: query)
@@ -248,10 +249,8 @@ struct TripListScreen: View {
         }
     }
 
-    private func wishSummary(total: Int, fulfilled: Int) -> some View {
-        let oldestOpen = wishes.filter { w in !(effectiveVisited()[w.packID]?.contains(w.regionID) ?? false) }
-            .min { $0.addedAt < $1.addedAt }
-        return HStack(spacing: 14) {
+    private func wishSummary(total: Int, fulfilled: Int, oldestOpen: WishlistItem?) -> some View {
+        HStack(spacing: 14) {
             ZStack {
                 ProgressRing(fraction: total == 0 ? 0 : Double(fulfilled) / Double(total), lineWidth: 6)
                 Text("\(fulfilled)/\(total)")
