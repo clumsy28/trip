@@ -100,6 +100,8 @@ enum LaunchOptions {
     static var seedYears: Int? { value(after: "-seedYears").flatMap(Int.init) }
     /// `-tripsMode wishlist` opens the trips tab on the wishlist.
     static var tripsMode: String? { value(after: "-tripsMode") }
+    /// `-reduceMotion` behaves as if Reduce Motion were on (motion walkthrough; the simulator setting needs a reboot).
+    static var reduceMotion: Bool { arguments.contains("-reduceMotion") }
     /// `-appearance dark|light` forces a color scheme (screenshots and audits, independent of the simulator).
     static var appearance: String? { value(after: "-appearance") }
 

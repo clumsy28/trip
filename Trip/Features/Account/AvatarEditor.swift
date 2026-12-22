@@ -47,7 +47,7 @@ struct AvatarEditorSheet: View {
             ScrollView {
                 VStack(spacing: 24) {
                     preview
-                    Picker("Profil resmi türü", selection: $mode.animation(.snappy)) {
+                    Picker("Profil resmi türü", selection: $mode.animation(Motion.resolve(Motion.standard))) {
                         Text("Emoji").tag(Mode.emoji)
                         Text("Fotoğraf").tag(Mode.photo)
                     }
@@ -55,8 +55,8 @@ struct AvatarEditorSheet: View {
                     .accessibilityIdentifier("avatar.mode")
 
                     switch mode {
-                    case .emoji: emojiChoices
-                    case .photo: photoChoices
+                    case .emoji: emojiChoices.transition(.opacity)
+                    case .photo: photoChoices.transition(.opacity)
                     }
                 }
                 .padding(20)
@@ -90,9 +90,11 @@ struct AvatarEditorSheet: View {
                 // Its own navigation bar: the system places it below the status bar on every presentation.
                 NavigationStack {
                     AvatarCropView(image: item.image) { cropped in
-                        photo = cropped
-                        photoChanged = true
-                        mode = .photo
+                        withMotion {
+                            photo = cropped
+                            photoChanged = true
+                            mode = .photo
+                        }
                     }
                 }
             }
@@ -143,7 +145,7 @@ struct AvatarEditorSheet: View {
                 HStack(spacing: 12) {
                     ForEach(Theme.avatarGradients.indices, id: \.self) { i in
                         Button {
-                            withAnimation(.snappy) { colorIndex = i }
+                            withMotion(Motion.quick) { colorIndex = i }
                         } label: {
                             Circle()
                                 .fill(Theme.avatarGradient(i))
@@ -172,7 +174,7 @@ struct AvatarEditorSheet: View {
     private func emojiButton(_ value: String?) -> some View {
         let selected = emoji == value
         return Button {
-            withAnimation(.snappy) { emoji = value }
+            withMotion(Motion.quick) { emoji = value }
         } label: {
             Group {
                 if let value {
@@ -233,7 +235,7 @@ struct AvatarEditorSheet: View {
                     .accessibilityIdentifier("avatar.pickPhoto")
                     Divider().padding(.leading, 41)
                     Button(role: .destructive) {
-                        withAnimation(.snappy) {
+                        withMotion {
                             photo = nil
                             photoChanged = original.photoFile != nil
                             mode = .emoji
@@ -254,15 +256,17 @@ struct AvatarEditorSheet: View {
     }
 
     private func load(_ item: PhotosPickerItem) async {
-        isLoading = true
-        loadFailed = false
+        withMotion {
+            isLoading = true
+            loadFailed = false
+        }
         defer {
-            isLoading = false
+            withMotion { isLoading = false }
             pickerItem = nil
         }
         guard let data = try? await item.loadTransferable(type: Data.self),
               let image = UIImage(data: data)?.normalizedForCropping() else {
-            loadFailed = true
+            withMotion { loadFailed = true }
             return
         }
         cropItem = CropItem(image: image)
@@ -278,16 +282,16 @@ struct AvatarEditorSheet: View {
         switch mode {
         case .emoji:
             profile.photoFile = nil
-            app.profile = profile
+            withMotion { app.profile = profile }
             ProfilePhotoStore.delete(named: oldFile)
         case .photo:
             if photoChanged, let photo {
                 guard let file = ProfilePhotoStore.save(photo) else { return }
                 profile.photoFile = file
-                app.profile = profile
+                withMotion { app.profile = profile }
                 if oldFile != file { ProfilePhotoStore.delete(named: oldFile) }
             } else {
-                app.profile = profile
+                withMotion { app.profile = profile }
             }
         }
         dismiss()
@@ -359,7 +363,7 @@ struct AvatarCropView: View {
                         })
             )
             .onTapGesture(count: 2) {
-                withAnimation(.snappy) { setZoom(zoom > 1.01 ? 1 : 2) }
+                withMotion { setZoom(zoom > 1.01 ? 1 : 2) }
             }
             .onAppear { layout = CropLayout(side: side, base: base) }
             .onChange(of: CropLayout(side: side, base: base)) { _, new in

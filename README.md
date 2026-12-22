@@ -24,7 +24,8 @@ Gezdiğin yerleri haritada boyayan, her şehre tarihli geziler, fotoğraflar, vi
 - **Hedeflerim:** Gitmek istediğin il ve ülkeleri ekle; haritada çizgili görünürler, gidince "Gittiklerin" bölümüne geçerler.
 - **İlerleme ve grafikler:** İl/ülke sayısına veya yüzölçümüne göre yüzde, 7 coğrafi bölge / kıta bazında ilerleme, yıl × ay gezi takvimi (kartta son 3 yıl, "Tüm yılları gör" ile bütün geçmiş), öne çıkanlar (en çok gidilen, en uzun gezi, son keşif…).
 - **Fotoğraflardan otomatik gezi bulma:** Galerideki konum + tarih bilgisinden gezileri çıkarır, sen onaylarsın.
-- **Erişilebilirlik:** Karanlık mod; büyük yazı boyutları (en büyük erişilebilirlik boyutlarında düzen tek sütuna geçer, başlıklar kelime bölünmesin diye Erişilebilirlik 1 boyutunda durur); Kontrastı Artır açıkken ana butonlar koyulaşır; Hareketi Azalt açıkken halka ve harita animasyonları kapanır; VoiceOver etiketleri.
+- **Geçişler:** Bir şey eklenince, kalkınca ya da yer değiştirince kısa ve yarıda kesilebilir bir geçişle olur: listeden kalkan satırın boşluğunu yanındakiler kayarak kapatır, fotoğraf ızgaradaki küçük resminden büyüyerek açılır ve gösterdiğin fotoğrafa küçülerek kapanır. Aramada yazarken, tarama sayacında ve haritayı parmakla kaydırırken bilerek animasyon yoktur.
+- **Erişilebilirlik:** Karanlık mod; büyük yazı boyutları (en büyük erişilebilirlik boyutlarında düzen tek sütuna geçer, başlıklar kelime bölünmesin diye Erişilebilirlik 1 boyutunda durur); Kontrastı Artır açıkken ana butonlar koyulaşır; Hareketi Azalt açıkken kayma, büyüme ve dolma hareketleri yerini sade bir solmaya bırakır; VoiceOver etiketleri.
 
 ## Otomatik gezi bulma nasıl çalışır?
 
@@ -89,7 +90,7 @@ xcrun simctl privacy booted grant photos com.clumsy28.trip
 
 ### Debug başlatma argümanları
 
-`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-appearance dark|light` (simülatör ayarından bağımsız koyu/açık mod), `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`, `-seedYears 20` (takvim için 20 yıla yayılmış geziler, ortada boş yıllarla).
+`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-appearance dark|light` (simülatör ayarından bağımsız koyu/açık mod), `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`, `-seedYears 20` (takvim için 20 yıla yayılmış geziler, ortada boş yıllarla), `-reduceMotion` (Hareketi Azalt açıkmış gibi davranır; uygulamanın kendi geçişleri için).
 
 ### Ekran ekran gezinti (UX denetimi)
 
@@ -100,6 +101,16 @@ TEST_RUNNER_TRIP_AUDIT=1 xcodebuild test -project Trip.xcodeproj -scheme Trip \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:TripUITests/AuditWalkthrough
 # Koyu mod için: TEST_RUNNER_TRIP_AUDIT_ARGS="-appearance dark"
 # Büyük yazı için: TEST_RUNNER_TRIP_AUDIT_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
+```
+
+### Geçiş kontrolü
+
+`TripUITests/MotionWalkthrough.swift` her animasyonlu değişikliği bir kez tetikler ve her adımdan önce `MOTION-MARK|ad|zaman` yazar. Ekran kaydıyla (`xcrun simctl io <udid> recordVideo`) birlikte çalıştırınca kare farklarından her geçişin kaç karede bittiği görülür: tek karede biten değişiklik "zıplıyor" demektir. Normal test koşusunda atlanır:
+
+```bash
+TEST_RUNNER_TRIP_MOTION=1 xcodebuild test -project Trip.xcodeproj -scheme Trip \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:TripUITests/MotionWalkthrough
+# Hareketi Azalt ile: TEST_RUNNER_TRIP_MOTION_ARGS="-reduceMotion"
 ```
 
 ### Harita verisini yeniden üretmek

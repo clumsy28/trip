@@ -39,6 +39,26 @@ struct RegionSheet: View {
             .contains(ref.regionID)
     }
 
+    private enum Status {
+        case home, reachedWish, visited, wished, notVisited
+
+        var chip: (text: String, symbol: String, style: Chip.Style) {
+            switch self {
+            case .home: ("Memleketin", "house.fill", .home)
+            case .reachedWish: ("Hedefine ulaştın!", "sparkles", .accent)
+            case .visited: ("Gidildi", "checkmark.seal.fill", .accent)
+            case .wished: ("Hedeflerinde", "heart.fill", .wish)
+            case .notVisited: ("Henüz gidilmedi", "circle.dashed", .neutral)
+            }
+        }
+    }
+    private var status: Status {
+        if isHome { return .home }
+        if isVisited { return isWished ? .reachedWish : .visited }
+        return isWished ? .wished : .notVisited
+    }
+    @State private var shownStatus: Status?
+
     var body: some View {
         NavigationStack {
             List {
@@ -73,18 +93,27 @@ struct RegionSheet: View {
 
                 Section {
                     Button {
-                        let wished = context.toggleWish(ref)
-                        try? context.save()
+                        let wished = withMotion {
+                            let wished = context.toggleWish(ref)
+                            try? context.save()
+                            return wished
+                        }
                         wishFeedback = wished
                     } label: {
-                        Label(isWished ? "Hedeflerimden çıkar" : "Hedeflerime ekle",
-                              systemImage: isWished ? "heart.slash" : "heart")
+                        Label {
+                            Text(isWished ? "Hedeflerimden çıkar" : "Hedeflerime ekle")
+                        } icon: {
+                            Image(systemName: isWished ? "heart.slash" : "heart")
+                                .contentTransition(.symbolEffect(.replace))
+                        }
                     }
                     .accessibilityIdentifier("region.wish")
                     if mark == nil {
                         Button {
-                            context.markVisited(ref)
-                            try? context.save()
+                            withMotion {
+                                context.markVisited(ref)
+                                try? context.save()
+                            }
                             app.paint(ref)
                         } label: {
                             Label("Gittim olarak işaretle", systemImage: "checkmark.circle")
@@ -101,6 +130,10 @@ struct RegionSheet: View {
             }
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
+            // SwiftData can deliver a delete in a later update than the tap's transaction, which made un-marking
+            // snap while marking faded. The chip follows its own copy of the status, always changed with motion.
+            // Observed here, not on the header row, so it also updates while that row is scrolled away.
+            .onChange(of: status) { _, new in withMotion { shownStatus = new } }
             .sensoryFeedback(.success, trigger: wishFeedback) { _, new in new == true }
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
             .sheet(isPresented: $showEditor) {
@@ -121,18 +154,13 @@ struct RegionSheet: View {
                 .accessibilityAddTraits(.isHeader)
             ChipRow {
                 if let region { Chip(text: region.group, systemImage: "mappin.and.ellipse", style: .neutral) }
-                if isHome {
-                    Chip(text: "Memleketin", systemImage: "house.fill", style: .home)
-                } else if isVisited {
-                    Chip(text: isWished ? "Hedefine ulaştın!" : "Gidildi",
-                         systemImage: isWished ? "sparkles" : "checkmark.seal.fill")
-                } else if isWished {
-                    Chip(text: "Hedeflerinde", systemImage: "heart.fill", style: .wish)
-                } else {
-                    Chip(text: "Henüz gidilmedi", systemImage: "circle.dashed", style: .neutral)
-                }
+                // One chip that changes its text, symbol and color in place: swapping two chips put both in the
+                // row for a moment, which cut the cross-fade short.
+                let chip = (shownStatus ?? status).chip
+                Chip(text: chip.text, systemImage: chip.symbol, style: chip.style)
             }
         }
+
         .frame(maxWidth: .infinity, alignment: .leading)
         // Whole-point height: with a fractional title height the rows below land between pixels and a 1 px
         // seam of the sheet background shows between two trip rows.
@@ -169,8 +197,10 @@ struct RegionSheet: View {
     }
 
     private func unmark() {
-        context.unmark(ref)
-        try? context.save()
+        withMotion {
+            context.unmark(ref)
+            try? context.save()
+        }
     }
 }
 

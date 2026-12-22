@@ -5,10 +5,13 @@ import SwiftUI
 struct MediaViewer: View {
     let items: [TripMedia]
     @State var selection: UUID
+    /// Mirrors `selection` back to the presenter (it closes the viewer into this item's thumbnail).
+    var current: Binding<UUID?>?
     @Environment(\.dismiss) private var dismiss
 
-    init(items: [TripMedia], startID: UUID) {
+    init(items: [TripMedia], startID: UUID, current: Binding<UUID?>? = nil) {
         self.items = items
+        self.current = current
         _selection = State(initialValue: startID)
     }
 
@@ -29,6 +32,7 @@ struct MediaViewer: View {
             }
             .tabViewStyle(.page(indexDisplayMode: items.count > 1 ? .automatic : .never))
             .ignoresSafeArea()
+            .onChange(of: selection) { _, new in current?.wrappedValue = new }
 
             HStack {
                 Button {
@@ -75,7 +79,7 @@ private struct ZoomablePhoto: View {
                         .onEnded { _ in lastScale = scale }
                 )
                 .onTapGesture(count: 2) {
-                    withAnimation(.spring) { scale = scale > 1 ? 1 : 2.5; lastScale = scale }
+                    withMotion { scale = scale > 1 ? 1 : 2.5; lastScale = scale }
                 }
         }
     }

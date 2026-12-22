@@ -40,7 +40,7 @@ struct TripListScreen: View {
         NavigationStack(path: $path) {
             List {
                 Section {
-                    Picker("Görünüm", selection: $mode.animation(.snappy)) {
+                    Picker("Görünüm", selection: $mode.animation(Motion.resolve(Motion.standard))) {
                         Text("Gezilerim").tag(TripListMode.trips)
                         Text("Hedeflerim").tag(TripListMode.wishlist)
                     }
@@ -87,7 +87,7 @@ struct TripListScreen: View {
             .sheet(isPresented: $showWishPicker) {
                 RegionPickerView(packIDs: MapPackStore.bundledPackIDs, title: "Nereye gitmek istiyorsun?") { ref in
                     if context.wish(for: ref) == nil {
-                        context.insert(WishlistItem(ref: ref))
+                        withMotion { context.insert(WishlistItem(ref: ref)) }
                         try? context.save()
                     }
                 }
@@ -195,13 +195,17 @@ struct TripListScreen: View {
                     .listRowBackground(Color.clear)
             }
             if !open.isEmpty {
+                // Each section keys its rows separately: "Gittim" removes the row here (neighbours close the gap)
+                // and inserts it below, instead of a cross-section move that leaves the swiped cell stale.
                 Section("Henüz gitmediklerin (\(open.count))") {
-                    ForEach(open) { wish in
+                    ForEach(open, id: \.openRowID) { wish in
                         wishButton(wish, fulfilled: false)
                             .swipeActions(edge: .leading) {
                                 Button {
-                                    context.markVisited(wish.ref)
-                                    try? context.save()
+                                    withMotion {
+                                        context.markVisited(wish.ref)
+                                        try? context.save()
+                                    }
                                     app.paint(wish.ref)
                                 } label: {
                                     Label("Gittim", systemImage: "checkmark")
@@ -214,7 +218,7 @@ struct TripListScreen: View {
             }
             if !done.isEmpty {
                 Section("Gittiklerin (\(done.count))") {
-                    ForEach(done) { wish in
+                    ForEach(done, id: \.doneRowID) { wish in
                         wishButton(wish, fulfilled: true)
                             .swipeActions(edge: .trailing) { deleteAction(wish) }
                     }
@@ -235,8 +239,10 @@ struct TripListScreen: View {
 
     private func deleteAction(_ wish: WishlistItem) -> some View {
         Button(role: .destructive) {
-            context.delete(wish)
-            try? context.save()
+            withMotion {
+                context.delete(wish)
+                try? context.save()
+            }
         } label: {
             Label("Sil", systemImage: "trash")
         }
@@ -322,4 +328,15 @@ struct WishRow: View {
         let parent = full.split(separator: ",").dropFirst().first.map { $0.trimmingCharacters(in: .whitespaces) }
         return parent.map { "\(region.group) · \($0)" } ?? region.group
     }
+}
+
+/// A wishlist row's identity within its section (see `wishlistSections`).
+private struct WishRowID: Hashable {
+    let fulfilled: Bool
+    let item: PersistentIdentifier
+}
+
+private extension WishlistItem {
+    var openRowID: WishRowID { WishRowID(fulfilled: false, item: persistentModelID) }
+    var doneRowID: WishRowID { WishRowID(fulfilled: true, item: persistentModelID) }
 }

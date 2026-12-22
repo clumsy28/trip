@@ -49,7 +49,7 @@ struct MapScreen: View {
             .sheet(item: $selection) { ref in
                 RegionSheet(ref: ref, onOpenPack: { packID in
                     selection = nil
-                    withAnimation { app.selectedPackID = packID }
+                    withMotion(Motion.gentle) { app.selectedPackID = packID }
                 })
                 .presentationDetents([.medium, .large])
                 // Opaque: at the medium detent the glass let the map and trip cards bleed through the text.
@@ -80,7 +80,7 @@ struct MapScreen: View {
                 FloatingButton(systemImage: "magnifyingglass", label: "Ara", identifier: "map.search") {
                     showSearch = true
                 }
-                Picker("Harita", selection: $app.selectedPackID.animation()) {
+                Picker("Harita", selection: $app.selectedPackID.animation(Motion.resolve(Motion.gentle))) {
                     ForEach(store.packs) { pack in
                         Text(pack.name).tag(pack.id)
                     }
@@ -246,7 +246,7 @@ struct ProgressPill: View {
         .padding(.leading, 10)
         .padding(.trailing, 16)
         .background(Theme.card, in: Capsule())
-        .animation(.snappy, value: progress.visited)
+        .motionAnimation(Motion.standard, value: progress.visited)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(progress.visited)/\(progress.total) \(unitName) gezildi")
         .accessibilityIdentifier("map.progress")

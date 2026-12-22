@@ -22,6 +22,7 @@ struct WelcomeFlow: View {
     @State private var showHomePicker = false
     @State private var actionsHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var nameFocused: Bool
 
     /// Existing users (trips already on the device) don't need the photo scan pitch.
@@ -52,8 +53,9 @@ struct WelcomeFlow: View {
     }
 
     private var stepTransition: AnyTransition {
-        .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
-                    removal: .move(edge: .leading).combined(with: .opacity))
+        if reduceMotion || Motion.isReduced { return .opacity }
+        return .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                           removal: .move(edge: .leading).combined(with: .opacity))
     }
 
     /// One step: scrollable content (scrolling down dismisses the keyboard) with the actions pinned above
@@ -108,7 +110,7 @@ struct WelcomeFlow: View {
                         .frame(width: s == step ? 22 : 8, height: 8)
                 }
             }
-            .animation(.snappy, value: step)
+            .motionAnimation(Motion.gentle, value: step)
             .accessibilityHidden(true)
             Spacer()
             Color.clear.frame(width: 40, height: 40)
@@ -147,7 +149,7 @@ struct WelcomeFlow: View {
                     PaintingMapPreview()
                         .frame(height: 170)
                         .padding(.horizontal, 8)
-                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+                        .motionTransition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -162,8 +164,10 @@ struct WelcomeFlow: View {
 
                 VStack(spacing: 16) {
                     HStack(spacing: 14) {
+                        // Keyed on the picture only: typing the name must not animate every keystroke.
                         AvatarView(profile: draftProfile, size: 56)
-                            .animation(.snappy, value: draftProfile)
+                            .motionAnimation(Motion.quick, value: emoji)
+                            .motionAnimation(Motion.quick, value: colorIndex)
                         TextField("Adın", text: $name, prompt: Text("Adın"))
                             .font(.title3.weight(.semibold))
                             .textContentType(.givenName)
@@ -181,7 +185,7 @@ struct WelcomeFlow: View {
                 .padding(16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
-            .animation(.snappy(duration: 0.3), value: nameFocused)
+            .motionAnimation(Motion.standard, value: nameFocused)
         } actions: {
             VStack(spacing: 10) {
                 primaryButton(isReturningUser ? "Devam" : "Hesabımı oluştur", identifier: "welcome.continue",
@@ -201,7 +205,7 @@ struct WelcomeFlow: View {
     private func avatarChoice(_ value: String?) -> some View {
         let selected = emoji == value
         return Button {
-            withAnimation(.snappy) {
+            withMotion(Motion.quick) {
                 if emoji == value, value != nil { colorIndex = (colorIndex + 1) % Theme.avatarGradients.count }
                 emoji = value
             }
@@ -276,7 +280,7 @@ struct WelcomeFlow: View {
     private func homeChip(_ ref: RegionRef) -> some View {
         let selected = home == ref
         return Button {
-            withAnimation(.snappy) { home = selected ? nil : ref }
+            withMotion(Motion.quick) { home = selected ? nil : ref }
         } label: {
             HStack {
                 Text(store.name(of: ref))
@@ -313,6 +317,7 @@ struct WelcomeFlow: View {
                     .font(.system(size: 56))
                     .foregroundStyle(Theme.accent)
                     .symbolEffect(.bounce, options: .nonRepeating)
+                    .symbolEffectsRemoved(reduceMotion || Motion.isReduced)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Gezilerini fotoğraflarından bulalım mı?")
@@ -335,7 +340,7 @@ struct WelcomeFlow: View {
 
     private func go(to next: Step) {
         nameFocused = false
-        withAnimation(.snappy(duration: 0.35)) { step = next }
+        withMotion(Motion.gentle) { step = next }
     }
 
     private func finish(scanPhotos: Bool) {

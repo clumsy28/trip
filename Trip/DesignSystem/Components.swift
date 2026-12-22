@@ -156,7 +156,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, compact ? 13 : 16)
             .background(fill, in: Capsule())
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+            .motionAnimation(Motion.quick, value: configuration.isPressed)
             .contentShape(Capsule())
     }
 }
@@ -215,7 +215,10 @@ struct Chip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let systemImage { Image(systemName: systemImage) }
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .contentTransition(.symbolEffect(.replace))
+            }
             Text(text)
                 // One line: at large text a chip must never break a word in two ("Hedefle/rinde"). It shrinks a
                 // little only if it alone is wider than the screen.
@@ -263,10 +266,13 @@ struct ProgressRing: View {
         }
         .onAppear {
             guard shown >= 0 else { return }
-            if reduceMotion { shown = fraction } else { withAnimation(.spring(duration: 0.9, bounce: 0.15)) { shown = fraction } }
+            // Fills in once per session; Reduce Motion shows the value directly.
+            if reduceMotion || Motion.isReduced { shown = fraction } else { withAnimation(Motion.fill) { shown = fraction } }
             ProgressRing.hasAnimated = true
         }
-        .onChange(of: fraction) { _, new in withAnimation(.spring(duration: 0.8, bounce: 0.15)) { shown = new } }
+        .onChange(of: fraction) { _, new in
+            if reduceMotion || Motion.isReduced { shown = new } else { withAnimation(Motion.gentle) { shown = new } }
+        }
     }
 }
 
@@ -375,7 +381,16 @@ struct ProgressBar: View {
     let fraction: Double
     var height: CGFloat = 10
 
-    @State private var shown: Double = 0
+    /// Like the ring: bars grow in during the first second the app shows any of them, then appear filled. Data
+    /// people come back to read shouldn't replay an animation on every visit.
+    private static var firstShown: Date?
+    private static var shouldAnimateIn: Bool {
+        if Motion.isReduced { return false }
+        let now = Date.now
+        if firstShown == nil { firstShown = now }
+        return now.timeIntervalSince(firstShown ?? now) < 1
+    }
+    @State private var shown: Double = -1
 
     var body: some View {
         GeometryReader { geo in
@@ -385,13 +400,20 @@ struct ProgressBar: View {
                     // Keep a visible sliver for tiny fractions (1 of 54 countries).
                     Capsule()
                         .fill(Theme.barGradient)
-                        .frame(width: max(height, geo.size.width * shown))
+                        .frame(width: max(height, geo.size.width * (shown < 0 ? fraction : shown)))
                 }
             }
         }
         .frame(height: height)
-        .onAppear { withAnimation(.spring(duration: 0.9)) { shown = fraction } }
-        .onChange(of: fraction) { _, new in withAnimation(.spring(duration: 0.6)) { shown = new } }
+        .onAppear {
+            guard Self.shouldAnimateIn else { return }
+            shown = 0
+            withAnimation(Motion.fill) { shown = fraction }
+        }
+        .onChange(of: fraction) { _, new in
+            guard shown >= 0 else { return }
+            withMotion(Motion.gentle) { shown = new }
+        }
     }
 }
 

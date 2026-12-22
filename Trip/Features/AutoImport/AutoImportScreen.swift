@@ -15,6 +15,17 @@ final class AutoImportModel {
     }
 
     var phase: Phase = .intro
+
+    /// The phase without its progress numbers: screens animate when this changes, not on every scan tick.
+    var stage: Int {
+        switch phase {
+        case .intro: 0
+        case .denied: 1
+        case .scanning: 2
+        case .results: 3
+        case .finished: 4
+        }
+    }
     var suggestions: [TripSuggestion] = []
     var selected: Set<String> = []
     var likelyHome: [RegionRef] = []
@@ -75,9 +86,9 @@ final class AutoImportModel {
         app.homeRegionKey = ref.key
         context.markVisited(ref)
         try? context.save()
-        likelyHome.removeAll { $0 == ref }
+        withMotion { likelyHome.removeAll { $0 == ref } }
         if !app.includeHomeInAutoImport {
-            suggestions.removeAll { $0.region == ref }
+            withMotion { suggestions.removeAll { $0.region == ref } }
             selected = selected.intersection(suggestions.map(\.id))
         }
     }
@@ -124,15 +135,18 @@ struct AutoImportScreen: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            // A real container (not Group) so the stage animation sees the old screen leave and the new one arrive.
+            ZStack {
                 switch model.phase {
-                case .intro: intro
-                case .denied: denied
-                case .scanning(let done, let total): scanning(done: done, total: total)
-                case .results: results
-                case .finished(let trips, let photos, let places): finished(trips: trips, photos: photos, places: places)
+                case .intro: intro.transition(.opacity)
+                case .denied: denied.transition(.opacity)
+                case .scanning(let done, let total): scanning(done: done, total: total).transition(.opacity)
+                case .results: results.transition(.opacity)
+                case .finished(let trips, let photos, let places):
+                    finished(trips: trips, photos: photos, places: places).transition(.opacity)
                 }
             }
+            .motionAnimation(Motion.gentle, value: model.stage)
             .navigationTitle("Gezilerini bul")
             .navigationBarTitleDisplayMode(.inline)
             .task {
@@ -158,7 +172,8 @@ struct AutoImportScreen: View {
             Image(systemName: "sparkles.rectangle.stack.fill")
                 .font(.system(size: 64))
                 .foregroundStyle(Theme.accent)
-                .symbolEffect(.pulse)
+                .symbolEffect(.bounce, options: .nonRepeating)
+                .symbolEffectsRemoved(Motion.isReduced)
             VStack(spacing: 10) {
                 Text("Fotoğraflarından gezilerini bulalım")
                     .font(.title2.weight(.bold))
@@ -250,10 +265,12 @@ struct AutoImportScreen: View {
                 Section("\(model.suggestions.count) öneri") {
                     ForEach(model.suggestions) { suggestion in
                         SuggestionRow(suggestion: suggestion, isSelected: model.selected.contains(suggestion.id)) {
-                            if model.selected.contains(suggestion.id) {
-                                model.selected.remove(suggestion.id)
-                            } else {
-                                model.selected.insert(suggestion.id)
+                            withMotion(Motion.quick) {
+                                if model.selected.contains(suggestion.id) {
+                                    model.selected.remove(suggestion.id)
+                                } else {
+                                    model.selected.insert(suggestion.id)
+                                }
                             }
                         }
                     }
@@ -282,7 +299,8 @@ struct AutoImportScreen: View {
             Image(systemName: "party.popper.fill")
                 .font(.system(size: 60))
                 .foregroundStyle(Theme.accent)
-                .symbolEffect(.bounce, value: trips)
+                .symbolEffect(.bounce, options: .nonRepeating)
+                .symbolEffectsRemoved(Motion.isReduced)
             Text("Harika!")
                 .font(.largeTitle.weight(.bold))
             Text("\(trips) gezi oluşturuldu, \(photos) fotoğraf/video eklendi" + (places > 0 ? ", \(places) yeni yer boyandı." : "."))
@@ -322,6 +340,7 @@ private struct SuggestionRow: View {
                     }
                     Spacer()
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .contentTransition(.symbolEffect(.replace))
                         .font(.title2)
                         .foregroundStyle(isSelected ? Theme.accent : Color.secondary)
                 }

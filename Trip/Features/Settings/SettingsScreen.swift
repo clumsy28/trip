@@ -53,7 +53,7 @@ struct SettingsScreen: View {
                     .accessibilityIdentifier("settings.home")
                     if app.homeRegion != nil {
                         Button(role: .destructive) {
-                            app.homeRegionKey = nil
+                            withMotion { app.homeRegionKey = nil }
                         } label: {
                             SettingsRow(title: "Memleketi kaldır")
                         }
@@ -76,7 +76,10 @@ struct SettingsScreen: View {
                     .tint(.primary)
                     Button {
                         if photoStatus == .notDetermined {
-                            Task { photoStatus = await PhotoLibrary.requestAccess() }
+                            Task {
+                                let status = await PhotoLibrary.requestAccess()
+                                withMotion { photoStatus = status }
+                            }
                         } else if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }

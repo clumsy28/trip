@@ -12,6 +12,9 @@ struct TripDetailScreen: View {
     @State private var showEditor = false
     @State private var confirmDelete = false
     @State private var viewerStart: TripMedia?
+    /// The photo the viewer shows now, so closing it zooms back into that thumbnail.
+    @State private var viewerCurrent: UUID?
+    @Namespace private var mediaZoom
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showPicker = false
     @State private var isImporting = false
@@ -77,10 +80,14 @@ struct TripDetailScreen: View {
                                         }
                                     }
                                     .contentShape(Rectangle())
-                                    .onTapGesture { viewerStart = item }
+                                    .matchedTransitionSource(id: item.id, in: mediaZoom)
+                                    .onTapGesture {
+                                        viewerCurrent = item.id
+                                        viewerStart = item
+                                    }
                                     .contextMenu {
                                         Button {
-                                            trip.coverMediaID = item.id
+                                            withMotion { trip.coverMediaID = item.id }
                                         } label: {
                                             Label("Kapak fotoğrafı yap", systemImage: "star")
                                         }
@@ -121,7 +128,10 @@ struct TripDetailScreen: View {
         }
         .sheet(isPresented: $showEditor) { TripEditorView(mode: .edit(trip)) }
         .fullScreenCover(item: $viewerStart) { start in
-            MediaViewer(items: media, startID: start.id)
+            // Opens out of the tapped thumbnail and closes into the one being shown (Photos-style); with Reduce
+            // Motion it fades in place instead of zooming or sliding up.
+            MediaViewer(items: media, startID: start.id, current: $viewerCurrent)
+                .mediaViewerTransition(sourceID: viewerCurrent ?? start.id, in: mediaZoom)
         }
         .photosPicker(isPresented: $showPicker, selection: $pickerItems,
                       matching: .any(of: [.images, .videos]), photoLibrary: .shared())
@@ -225,15 +235,34 @@ struct TripDetailScreen: View {
         isImporting = true
         defer { isImporting = false; pickerItems = [] }
         let imported = await MediaImporter.importItems(items)
-        let added = MediaImporter.attach(imported, to: trip)
-        try? context.save()
+        let added = withMotion {
+            let added = MediaImporter.attach(imported, to: trip)
+            try? context.save()
+            return added
+        }
         await MediaImporter.backfillThumbnails(added)
         try? context.save()
     }
 
     private func remove(_ item: TripMedia) {
-        if trip.coverMediaID == item.id { trip.coverMediaID = nil }
-        context.delete(item)
-        try? context.save()
+        // Neighbours slide into the gap.
+        withMotion {
+            if trip.coverMediaID == item.id { trip.coverMediaID = nil }
+            context.delete(item)
+            try? context.save()
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func mediaViewerTransition(sourceID: UUID, in namespace: Namespace.ID) -> some View {
+        if !Motion.isReduced {
+            navigationTransition(.zoom(sourceID: sourceID, in: namespace))
+        } else if #available(iOS 27.0, *) {
+            navigationTransition(.crossFade)
+        } else {
+            self
+        }
     }
 }

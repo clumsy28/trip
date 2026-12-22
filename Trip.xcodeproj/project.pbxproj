@@ -18,6 +18,7 @@
 		3133B95F4055FA1898493435 /* StatsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B046F47915DDBD994824649B /* StatsScreen.swift */; };
 		32C7A5EC2B68EBFFF9DD7AA1 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D38589B1482F33AA1F31ADE /* DemoData.swift */; };
 		361D62C7882CC7F74F4AC678 /* AutoImportScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3311C0615B9F6AD193614535 /* AutoImportScreen.swift */; };
+		4367DF639BD25D63A1D3D60A /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA726C850ADF371E16982028 /* Motion.swift */; };
 		44EF6DB05CA2427C5C843BC0 /* UserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A548BA0B2D40A714C98F39CE /* UserProfile.swift */; };
 		4530F0AAEF594DC07A5EEAB0 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F183BEF5965D02F11B221D6 /* RootView.swift */; };
 		5050C72E908FDFB6B7459F96 /* WelcomeFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFE7C1F157A45138BCE5E7FF /* WelcomeFlow.swift */; };
@@ -29,6 +30,7 @@
 		65195DB6DC871B31DE2A7559 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E558A64A3CF9E0DBE44F955 /* Theme.swift */; };
 		695C0D132FC458F412387E62 /* TripCore in Frameworks */ = {isa = PBXBuildFile; productRef = D4AD6043E366EEA14DA6D95B /* TripCore */; };
 		6BC29F406878E87EACC16ADB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 19316BEB769E4C0510898AF1 /* Assets.xcassets */; };
+		727667731E84E913EFEA1734 /* MotionWalkthrough.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21C5977958F0721AFAB4A3CD /* MotionWalkthrough.swift */; };
 		7C3DF93245A42B7B4DA5770A /* MediaViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C4E74A958C8B2BDCAEC6318 /* MediaViewer.swift */; };
 		848B95D388D28423032BA46A /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68534AFCCEBE6121A9192506 /* SettingsScreen.swift */; };
 		93291D072B2A4C182D932CFB /* TripDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51CF9C2C3346E28495D20770 /* TripDetailScreen.swift */; };
@@ -52,6 +54,7 @@
 /* Begin PBXFileReference section */
 		19316BEB769E4C0510898AF1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1AC4F4CF7F2BE8DF6753B0FF /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		21C5977958F0721AFAB4A3CD /* MotionWalkthrough.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionWalkthrough.swift; sourceTree = "<group>"; };
 		2EB09D5DAE267496544405AA /* MapPackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPackStore.swift; sourceTree = "<group>"; };
 		3311C0615B9F6AD193614535 /* AutoImportScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoImportScreen.swift; sourceTree = "<group>"; };
 		3E558A64A3CF9E0DBE44F955 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -83,6 +86,7 @@
 		CF0866096E8D07572AFEF5A2 /* TripSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSmokeTests.swift; sourceTree = "<group>"; };
 		D1B10691082041E008C2B947 /* MapCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCanvasView.swift; sourceTree = "<group>"; };
 		D99F800DC2FF65A273694193 /* AuditWalkthrough.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditWalkthrough.swift; sourceTree = "<group>"; };
+		DA726C850ADF371E16982028 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -101,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				D99F800DC2FF65A273694193 /* AuditWalkthrough.swift */,
+				21C5977958F0721AFAB4A3CD /* MotionWalkthrough.swift */,
 				CF0866096E8D07572AFEF5A2 /* TripSmokeTests.swift */,
 			);
 			path = TripUITests;
@@ -240,6 +245,7 @@
 			isa = PBXGroup;
 			children = (
 				B01CB115B40B0768CA1E329B /* Components.swift */,
+				DA726C850ADF371E16982028 /* Motion.swift */,
 				3E558A64A3CF9E0DBE44F955 /* Theme.swift */,
 			);
 			path = DesignSystem;
@@ -375,6 +381,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				165081F4445B320D10C1FE98 /* AuditWalkthrough.swift in Sources */,
+				727667731E84E913EFEA1734 /* MotionWalkthrough.swift in Sources */,
 				A43F18701CB4BE2A36A96740 /* TripSmokeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -393,6 +400,7 @@
 				1316C8EA044A38BE673DE42F /* MapScreen.swift in Sources */,
 				7C3DF93245A42B7B4DA5770A /* MediaViewer.swift in Sources */,
 				014E031CC1A97FAB21045236 /* Models.swift in Sources */,
+				4367DF639BD25D63A1D3D60A /* Motion.swift in Sources */,
 				E2CE523932435CC0DB98BCBC /* PhotoLibrary.swift in Sources */,
 				0831CE188272530EBD266F01 /* ProfileScreen.swift in Sources */,
 				268563AE53B4F8855D528B2A /* RegionPickerView.swift in Sources */,

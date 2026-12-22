@@ -39,19 +39,23 @@ struct MapCanvasView: View {
             .simultaneousGesture(magnifyGesture(size: size))
             .simultaneousGesture(dragGesture(size: size))
             .overlay(alignment: .topTrailing) {
-                if zoom > 1.05 {
-                    Button {
-                        withAnimation(.spring(duration: 0.5)) { zoom = 1; offset = .zero }
-                    } label: {
-                        Image(systemName: "arrow.down.right.and.arrow.up.left")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(10)
-                            .background(.regularMaterial, in: Circle())
+                ZStack {
+                    if zoom > 1.05 {
+                        Button {
+                            withMotion(Motion.gentle) { zoom = 1; offset = .zero }
+                        } label: {
+                            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(10)
+                                .background(.regularMaterial, in: Circle())
+                        }
+                        .padding(12)
+                        .motionTransition(.scale(scale: 0.6).combined(with: .opacity))
+                        .accessibilityLabel("Yakınlaştırmayı sıfırla")
                     }
-                    .padding(12)
-                    .transition(.scale.combined(with: .opacity))
-                    .accessibilityLabel("Yakınlaştırmayı sıfırla")
                 }
+                // Zoom changes come from the pinch (no transaction), so the button's appearance animates here.
+                .motionAnimation(Motion.quick, value: zoom > 1.05)
             }
             .onChange(of: paintEvent) { _, event in startPainting(event) }
             .onAppear {
@@ -225,7 +229,7 @@ struct MapCanvasView: View {
             }
             .onEnded { _ in
                 dragStart = nil
-                if zoom <= 1.01 { withAnimation(.spring(duration: 0.4)) { offset = .zero } }
+                if zoom <= 1.01 { withMotion { offset = .zero } }
             }
     }
 

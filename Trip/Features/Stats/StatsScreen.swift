@@ -26,7 +26,7 @@ struct StatsScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    Picker("Harita", selection: $app.selectedPackID.animation()) {
+                    Picker("Harita", selection: $app.selectedPackID.animation(Motion.resolve(Motion.gentle))) {
                         ForEach(store.packs) { Text($0.name).tag($0.id) }
                     }
                     .pickerStyle(.segmented)
@@ -88,7 +88,7 @@ struct StatsScreen: View {
                         .foregroundStyle(.secondary)
                 }
                 Menu {
-                    Picker("Ölçü", selection: $byArea.animation(.snappy)) {
+                    Picker("Ölçü", selection: $byArea.animation(Motion.resolve(Motion.standard))) {
                         Text("\(pack.unitName.capitalized(with: Format.locale)) sayısına göre").tag(false)
                         Text("Yüzölçümüne göre").tag(true)
                     }
@@ -349,7 +349,7 @@ struct CalendarYearRow: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !isFuture else { return }
-                withAnimation(.snappy) { selected = isSelected ? nil : month }
+                withMotion(Motion.quick) { selected = isSelected ? nil : month }
             }
     }
 }
