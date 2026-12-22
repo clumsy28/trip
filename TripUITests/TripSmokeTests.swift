@@ -55,6 +55,46 @@ final class TripSmokeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["İzmir · " + currentMonthYear()].waitForExistence(timeout: 5))
     }
 
+    /// Sign-up: name → skip home → add trips manually → lands on the map, profile shows in Settings.
+    func testWelcomeFlowCreatesAccount() {
+        let app = launch(["-showWelcome"])
+        let name = element(app, "welcome.name")
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        let create = element(app, "welcome.continue")
+        XCTAssertFalse(create.isEnabled, "Name is required")
+        name.tap()
+        name.typeText("Ayşe Kaya")
+        create.tap()
+
+        let skipHome = element(app, "welcome.skipHome")
+        XCTAssertTrue(skipHome.waitForExistence(timeout: 5))
+        skipHome.tap()
+        let manual = element(app, "welcome.manual")
+        XCTAssertTrue(manual.waitForExistence(timeout: 5))
+        manual.tap()
+
+        XCTAssertTrue(element(app, "map.progress").waitForExistence(timeout: 5))
+        app.tabBars.buttons["Ayarlar"].tap()
+        XCTAssertTrue(app.staticTexts["Ayşe Kaya"].waitForExistence(timeout: 5))
+    }
+
+    /// Wishlist: add a province from its sheet, then find it under Geziler → İstek listem.
+    func testWishlistFromRegionSheet() {
+        let app = launch(["-openRegion", "turkey:TR-36"])
+        let wish = element(app, "region.wish")
+        XCTAssertTrue(wish.waitForExistence(timeout: 10))
+        wish.tap()
+        XCTAssertTrue(app.staticTexts["İstek listende"].waitForExistence(timeout: 5))
+
+        app.swipeDown(velocity: .fast)
+        app.tabBars.buttons["Geziler"].tap()
+        let mode = app.segmentedControls["trips.mode"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        mode.buttons["İstek listem"].tap()
+        XCTAssertTrue(element(app, "wish.TR-36").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Kars"].exists)
+    }
+
     /// Requires geotagged photos in the simulator library (see Tools/make_test_photos.swift) and photo access.
     func testAutoImportSuggestsTripsFromPhotos() throws {
         addUIInterruptionMonitor(withDescription: "Photos permission") { alert in

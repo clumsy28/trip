@@ -133,5 +133,21 @@ struct ProgressTests {
         #expect(stats.longestTrip?.region == paris)
         #expect(stats.latestNewRegion?.region == paris)
         #expect(stats.perYear.map(\.year) == [2025, 2026])
+        #expect(stats.perYear[0].months[7] == 2) // both August 2025 trips
+        #expect(stats.perYear[1].months[1] == 1) // February 2026
+        #expect(stats.perYear[1].months.reduce(0, +) == 1)
+    }
+
+    @Test func monthlyActivityCountsEachTripOncePerMonth() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Europe/Istanbul")!
+        // 29 Aug – 3 Sep 2025: one trip, two months, six days.
+        let stats = TripStats(trips: [
+            TripSummary(region: izmir, regionName: "İzmir", start: at(days: 28), end: at(days: 33), mediaCount: 0),
+        ], calendar: cal)
+        #expect(stats.perYear.count == 1)
+        #expect(stats.perYear[0].months == [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0])
+        #expect(stats.perYear[0].trips == 1)
+        #expect(stats.perYear[0].days == 6)
     }
 }

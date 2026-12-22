@@ -17,7 +17,10 @@ struct TripMain: App {
             defaults = .standard
         }
         let state = AppState(defaults: defaults)
-        if testing { state.hasCompletedOnboarding = true }
+        if testing && !LaunchOptions.showWelcome {
+            state.hasCompletedOnboarding = true
+            state.profile = UserProfile(name: "Deniz Yılmaz", emoji: "🧳", colorIndex: 0)
+        }
         if let tab = LaunchOptions.initialTab { state.selectedTab = tab }
         if let pack = LaunchOptions.initialPack { state.selectedPackID = pack }
 

@@ -6,6 +6,7 @@ struct MapScreen: View {
     @Environment(AppState.self) private var app
     @Environment(MapPackStore.self) private var store
     @Query private var marks: [VisitedRegion]
+    @Query private var wishes: [WishlistItem]
     @Query(sort: \Trip.startDate, order: .reverse) private var trips: [Trip]
 
     @State private var selection: RegionRef?
@@ -15,7 +16,7 @@ struct MapScreen: View {
     var body: some View {
         let renderable = store.renderable(app.selectedPackID)
         let pack = renderable.pack
-        let visual = MapVisualState(pack: pack, marks: marks, store: store, home: app.homeRegion)
+        let visual = MapVisualState(pack: pack, marks: marks, wishes: wishes, store: store, home: app.homeRegion)
 
         NavigationStack {
             VStack(spacing: 0) {
@@ -23,6 +24,7 @@ struct MapScreen: View {
                 MapCanvasView(
                     map: renderable,
                     fills: visual.fills,
+                    hatched: visual.hatched,
                     selectedID: selection?.packID == pack.id ? selection?.regionID : nil,
                     paintEvent: selection == nil && !showSearch ? app.paintEvent : nil,
                     onPaintConsumed: { app.paintEvent = nil },
@@ -32,7 +34,7 @@ struct MapScreen: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 GroupStrip(groups: visual.progress.groups)
                 RecentTripsStrip(trips: recentTrips(in: pack))
-                MapLegend(showHome: visual.hasHome)
+                MapLegend(showHome: visual.hasHome, showWish: !visual.hatched.isEmpty)
                     .padding(.top, 10)
                     .padding(.bottom, 12)
             }
@@ -51,7 +53,6 @@ struct MapScreen: View {
                 })
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.background)
             }
             .sheet(isPresented: $showSearch, onDismiss: {
                 selection = pendingSelection
@@ -93,6 +94,7 @@ struct MapScreen: View {
             ProgressPill(progress: progress, unitName: pack.unitName)
         }
         .padding(.top, 8)
+        .padding(.bottom, 8) // breathing room between the pill and the (possibly zoomed) map
         .padding(.horizontal)
     }
 }
@@ -162,7 +164,6 @@ struct GroupStrip: View {
                     .padding(.vertical, 8)
                     .padding(.horizontal, 12)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -175,10 +176,12 @@ struct GroupStrip: View {
 /// Everything the map needs to draw one pack, derived from the user's marks.
 struct MapVisualState {
     let fills: [String: Color]
+    /// Wishlist places that aren't visited yet (drawn striped).
+    let hatched: Set<String>
     let progress: PackProgress
     let hasHome: Bool
 
-    init(pack: MapPack, marks: [VisitedRegion], store: MapPackStore, home: RegionRef?) {
+    init(pack: MapPack, marks: [VisitedRegion], wishes: [WishlistItem], store: MapPackStore, home: RegionRef?) {
         var tripCounts: [String: Int] = [:]
         for mark in marks where mark.packID == pack.id {
             tripCounts[mark.regionID, default: 0] += mark.trips?.count ?? 0
@@ -198,7 +201,18 @@ struct MapVisualState {
             fills[home.regionID] = Theme.home
             hasHome = true
         }
+        // A wished province also marks its country on the world map, unless that country is painted.
+        var hatched = Set<String>()
+        for wish in wishes {
+            if wish.packID == pack.id {
+                hatched.insert(wish.regionID)
+            } else if let sub = store.pack(wish.packID), let parent = sub.parentRegionID, pack.region(parent) != nil {
+                hatched.insert(parent)
+            }
+        }
+        hatched.subtract(fills.keys)
         self.fills = fills
+        self.hatched = hatched
         self.hasHome = hasHome
         let visited = ProgressCalculator.effectiveVisited(in: pack, marks: marks.map(\.ref), allPacks: store.packs)
         progress = ProgressCalculator.progress(of: pack, visited: visited)
@@ -226,8 +240,7 @@ struct ProgressPill: View {
         .padding(.vertical, 8)
         .padding(.leading, 10)
         .padding(.trailing, 16)
-        .background(.regularMaterial, in: Capsule())
-        .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+        .background(Theme.card, in: Capsule())
         .animation(.snappy, value: progress.visited)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(progress.visited)/\(progress.total) \(unitName) gezildi")
@@ -237,6 +250,7 @@ struct ProgressPill: View {
 
 struct MapLegend: View {
     var showHome: Bool
+    var showWish = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -244,11 +258,19 @@ struct MapLegend: View {
             item(Theme.visitRamp[1], "2")
             item(Theme.visitRamp[2], "3+")
             if showHome { item(Theme.home, "Memleket") }
+            if showWish {
+                HStack(spacing: 4) {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 8))
+                        .foregroundStyle(Theme.wish)
+                    Text("İstek")
+                }
+            }
         }
         .font(.caption2.weight(.medium))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
+        .background(Theme.card, in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Renkler gezi sayısını gösterir")
     }
@@ -272,8 +294,7 @@ struct FloatingButton: View {
             Image(systemName: systemImage)
                 .font(.title3.weight(.semibold))
                 .frame(width: 44, height: 44)
-                .background(.regularMaterial, in: Circle())
-                .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+                .background(Theme.card, in: Circle())
         }
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)

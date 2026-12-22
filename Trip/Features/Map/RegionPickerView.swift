@@ -11,10 +11,12 @@ struct RegionPickerView: View {
     @Environment(MapPackStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Query private var marks: [VisitedRegion]
+    @Query private var wishes: [WishlistItem]
     @State private var query = ""
 
     var body: some View {
         let visited = Set(marks.map(\.regionKey))
+        let wished = Set(wishes.map(\.regionKey))
         NavigationStack {
             List {
                 ForEach(packIDs.compactMap(store.pack)) { pack in
@@ -37,6 +39,9 @@ struct RegionPickerView: View {
                                         if visited.contains(ref.key) {
                                             Image(systemName: "checkmark.circle.fill")
                                                 .foregroundStyle(Theme.accent)
+                                        } else if wished.contains(ref.key) {
+                                            Image(systemName: "heart.fill")
+                                                .foregroundStyle(Theme.wish)
                                         }
                                     }
                                 }

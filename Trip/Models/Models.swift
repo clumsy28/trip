@@ -74,9 +74,14 @@ final class Trip {
         (media ?? []).sorted { ($0.captureDate ?? $0.addedAt, $0.addedAt) < ($1.captureDate ?? $1.addedAt, $1.addedAt) }
     }
 
+    /// The chosen cover, else the first photo (single pass, no sorting: this runs for every row/cell).
     var cover: TripMedia? {
-        let list = mediaList
-        return list.first { $0.id == coverMediaID } ?? list.first { $0.kind == .photo } ?? list.first
+        let all = media ?? []
+        if let coverMediaID, let chosen = all.first(where: { $0.id == coverMediaID }) { return chosen }
+        let earlier = { (a: TripMedia, b: TripMedia) in
+            (a.captureDate ?? a.addedAt, a.addedAt) < (b.captureDate ?? b.addedAt, b.addedAt)
+        }
+        return all.filter { $0.kind == .photo }.min(by: earlier) ?? all.min(by: earlier)
     }
 
     var dayCount: Int {
@@ -115,11 +120,31 @@ final class TripMedia {
     var kind: MediaKind { MediaKind(rawValue: kindRaw) ?? .photo }
 }
 
+/// A place the user wants to go ("istek listesi"). Stays after the visit, counted as a dream come true.
+@Model
+final class WishlistItem {
+    /// `packID:regionID`, unique by convention (see `ModelContext.toggleWish`).
+    var regionKey: String = ""
+    var packID: String = ""
+    var regionID: String = ""
+    var addedAt: Date = Date.now
+    var note: String = ""
+
+    init(ref: RegionRef, addedAt: Date = .now) {
+        regionKey = ref.key
+        packID = ref.packID
+        regionID = ref.regionID
+        self.addedAt = addedAt
+    }
+
+    var ref: RegionRef { RegionRef(packID: packID, regionID: regionID) }
+}
+
 // MARK: - Container & helpers
 
 enum AppModelContainer {
     static func make(inMemory: Bool) -> ModelContainer {
-        let schema = Schema([VisitedRegion.self, Trip.self, TripMedia.self])
+        let schema = Schema([VisitedRegion.self, Trip.self, TripMedia.self, WishlistItem.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
         do {
             return try ModelContainer(for: schema, configurations: config)
@@ -157,7 +182,26 @@ extension ModelContext {
         return try? fetch(descriptor).first
     }
 
+    func wish(for ref: RegionRef) -> WishlistItem? {
+        let key = ref.key
+        var descriptor = FetchDescriptor<WishlistItem>(predicate: #Predicate { $0.regionKey == key })
+        descriptor.fetchLimit = 1
+        return try? fetch(descriptor).first
+    }
+
+    /// Adds the place to the wishlist, or removes it if it's already there. Returns whether it's now wished.
+    @discardableResult
+    func toggleWish(_ ref: RegionRef) -> Bool {
+        if let existing = wish(for: ref) {
+            delete(existing)
+            return false
+        }
+        insert(WishlistItem(ref: ref))
+        return true
+    }
+
     func deleteEverything() {
+        try? delete(model: WishlistItem.self)
         try? delete(model: TripMedia.self)
         try? delete(model: Trip.self)
         try? delete(model: VisitedRegion.self)

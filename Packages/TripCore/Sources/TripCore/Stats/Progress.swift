@@ -83,8 +83,11 @@ public struct TripStats: Sendable {
     public struct YearCount: Hashable, Sendable, Identifiable {
         public var id: Int { year }
         public let year: Int
+        /// Trips that started this year.
         public let trips: Int
         public let days: Int
+        /// Trips underway in each month (index 0 = January); a trip spanning two months counts in both.
+        public let months: [Int]
     }
 
     public struct RegionCount: Hashable, Sendable {
@@ -111,19 +114,31 @@ public struct TripStats: Sendable {
         var allDays = Set<Date>()
         var yearTrips: [Int: Int] = [:]
         var yearDays: [Int: Set<Date>] = [:]
+        var yearMonths: [Int: [Int]] = [:]
         var longest: (TripSummary, Int)?
         for trip in trips {
             let days = Self.days(of: trip, calendar: calendar)
             allDays.formUnion(days)
             let year = calendar.component(.year, from: trip.start)
             yearTrips[year, default: 0] += 1
-            for d in days { yearDays[calendar.component(.year, from: d), default: []].insert(d) }
+            var monthsSeen = Set<Int>() // year * 12 + month, so a trip counts once per month
+            for d in days {
+                let c = calendar.dateComponents([.year, .month], from: d)
+                guard let y = c.year, let m = c.month else { continue }
+                yearDays[y, default: []].insert(d)
+                if monthsSeen.insert(y * 12 + m).inserted {
+                    yearMonths[y, default: Array(repeating: 0, count: 12)][m - 1] += 1
+                }
+            }
             if days.count > (longest?.1 ?? 0) { longest = (trip, days.count) }
         }
         totalDays = allDays.count
         longestTrip = longest?.0
         let years = Set(yearTrips.keys).union(yearDays.keys).sorted()
-        perYear = years.map { YearCount(year: $0, trips: yearTrips[$0] ?? 0, days: yearDays[$0]?.count ?? 0) }
+        perYear = years.map {
+            YearCount(year: $0, trips: yearTrips[$0] ?? 0, days: yearDays[$0]?.count ?? 0,
+                      months: yearMonths[$0] ?? Array(repeating: 0, count: 12))
+        }
 
         var counts: [RegionRef: (String, Int)] = [:]
         for trip in trips { counts[trip.region, default: (trip.regionName, 0)].1 += 1 }

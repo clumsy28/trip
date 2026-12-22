@@ -16,17 +16,37 @@ struct SettingsScreen: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink {
+                        ProfileScreen()
+                    } label: {
+                        HStack(spacing: 14) {
+                            AvatarView(profile: app.profile, size: 60)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(app.profile?.name ?? "Profil")
+                                    .font(.title3.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Text("Profil, gezgin kartı ve daha fazlası")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    .accessibilityIdentifier("settings.profile")
+                }
+
+                Section {
                     Button {
                         showHomePicker = true
                     } label: {
                         HStack {
-                            Label("Memleketim", systemImage: "house.fill")
-                                .foregroundStyle(.primary)
+                            row("Memleketim", "house.fill", .blue)
                             Spacer()
                             Text(app.homeRegion.map { store.fullName(of: $0) } ?? "Seçilmedi")
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .tint(.primary)
                     if app.homeRegion != nil {
                         Button("Memleketi kaldır", role: .destructive) { app.homeRegionKey = nil }
                     }
@@ -37,17 +57,20 @@ struct SettingsScreen: View {
                 }
 
                 Section("Otomatik gezi bulma") {
-                    Toggle("Memleketimdeki fotoğrafları da dahil et", isOn: $app.includeHomeInAutoImport)
+                    Toggle(isOn: $app.includeHomeInAutoImport) {
+                        row("Memleketimi de dahil et", "house.and.flag.fill", .teal)
+                    }
                     Button {
                         app.isAutoImportPresented = true
                     } label: {
-                        Label("Fotoğraflarımdan gezileri bul", systemImage: "sparkles")
+                        row("Fotoğraflarımdan gezileri bul", "sparkles", .orange)
                     }
+                    .tint(.primary)
                 }
 
                 Section("Galeri erişimi") {
                     HStack {
-                        Text("Durum")
+                        row("Durum", "photo.on.rectangle.angled", .green)
                         Spacer()
                         Text(statusText).foregroundStyle(.secondary)
                     }
@@ -63,22 +86,38 @@ struct SettingsScreen: View {
                 }
 
                 Section("Veriler") {
-                    Button("Tüm gezileri ve işaretleri sil", role: .destructive) { confirmReset = true }
+                    Button(role: .destructive) {
+                        confirmReset = true
+                    } label: {
+                        row("Tüm gezileri ve işaretleri sil", "trash.fill", .red)
+                    }
                     #if DEBUG
-                    Button("Demo verisi yükle") { DemoData.seed(into: context, appState: app) }
+                    Button {
+                        DemoData.seed(into: context, appState: app)
+                    } label: {
+                        row("Demo verisi yükle", "wand.and.stars", .purple)
+                    }
+                    .tint(.primary)
                     #endif
                 }
 
                 Section("Hakkında") {
-                    LabeledContent("Sürüm", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")
-                    Link(destination: URL(string: "https://github.com/clumsy28/trip")!) {
-                        Label("Kaynak kod (GitHub)", systemImage: "chevron.left.forwardslash.chevron.right")
+                    LabeledContent {
+                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")
+                    } label: {
+                        row("Sürüm", "info", .gray)
                     }
+                    Link(destination: URL(string: "https://github.com/clumsy28/trip")!) {
+                        row("Kaynak kod (GitHub)", "chevron.left.forwardslash.chevron.right", .indigo)
+                    }
+                    .tint(.primary)
                     Text("Harita sınırları Natural Earth verisinden üretilmiştir (public domain). Fotoğrafların cihazından dışarı çıkmaz.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
             .navigationTitle("Ayarlar")
             .onAppear { photoStatus = PhotoLibrary.status }
             .sheet(isPresented: $showHomePicker) {
@@ -94,8 +133,17 @@ struct SettingsScreen: View {
                     app.homeRegionKey = nil
                 }
             } message: {
-                Text("Tüm geziler, notlar ve işaretler silinir. Galerindeki fotoğraflar etkilenmez.")
+                Text("Tüm geziler, notlar, işaretler ve istek listen silinir. Galerindeki fotoğraflar etkilenmez.")
             }
+        }
+    }
+
+    /// Settings-app style row label: colored icon square + title.
+    private func row(_ title: String, _ icon: String, _ tint: Color) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            SettingsIcon(systemImage: icon, tint: tint)
         }
     }
 
@@ -107,86 +155,6 @@ struct SettingsScreen: View {
         case .restricted: "Kısıtlı"
         case .notDetermined: "Sorulmadı"
         @unknown default: "Bilinmiyor"
-        }
-    }
-}
-
-struct OnboardingView: View {
-    @Environment(AppState.self) private var app
-    @Environment(MapPackStore.self) private var store
-    @Environment(\.modelContext) private var context
-    @State private var home: RegionRef?
-    @State private var showPicker = false
-
-    var body: some View {
-        VStack(spacing: 28) {
-            Spacer(minLength: 12)
-            Image("AppIconPreview")
-                .resizable()
-                .frame(width: 96, height: 96)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .shadow(color: Theme.accent.opacity(0.35), radius: 16, y: 8)
-            VStack(spacing: 8) {
-                Text("Trip'e hoş geldin")
-                    .font(.largeTitle.weight(.bold))
-                Text("Gezdiğin yerleri haritada boya, anılarını şehir şehir sakla.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-            }
-            VStack(alignment: .leading, spacing: 18) {
-                feature("map.fill", "Haritanı boya", "Türkiye'nin 81 ili ya da dünya ülkeleri. Gittikçe harita renklenir.")
-                feature("photo.on.rectangle.angled", "Anılarını ekle", "Her gezine fotoğraf, video ve notlar iliştir.")
-                feature("sparkles", "Otomatik bul", "Fotoğraflarının konum ve tarihinden gezilerini çıkaralım.")
-                feature("chart.pie.fill", "İlerlemeni gör", "Hangi bölgenin yüzde kaçını gezdiğini grafiklerle izle.")
-            }
-            .padding(.horizontal, 8)
-            Spacer(minLength: 12)
-            VStack(spacing: 12) {
-                Button {
-                    showPicker = true
-                } label: {
-                    HStack {
-                        Image(systemName: "house.fill")
-                        Text(home.map { "Memleketim: \(store.name(of: $0))" } ?? "Nerede yaşıyorsun? (isteğe bağlı)")
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                }
-                .buttonStyle(.bordered)
-
-                Button {
-                    if let home {
-                        app.homeRegionKey = home.key
-                        context.markVisited(home)
-                        try? context.save()
-                    }
-                    app.hasCompletedOnboarding = true
-                } label: {
-                    Text("Başla")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("onboarding.start")
-            }
-        }
-        .padding(28)
-        .sheet(isPresented: $showPicker) {
-            RegionPickerView(packIDs: MapPackStore.bundledPackIDs, title: "Nerede yaşıyorsun?") { home = $0 }
-        }
-    }
-
-    private func feature(_ icon: String, _ title: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(Theme.accent)
-                .frame(width: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(text).font(.subheadline).foregroundStyle(.secondary)
-            }
         }
     }
 }

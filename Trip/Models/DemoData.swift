@@ -57,6 +57,16 @@ enum DemoData {
             context.insert(trip)
             trip.region = region
         }
+        // Wishlist: some still dreams, two already came true (Kapadokya, Japonya).
+        let wishes: [(String, String, Int)] = [
+            ("turkey", "TR-36", 3), ("turkey", "TR-65", 20), ("turkey", "TR-08", 40), ("turkey", "TR-50", 400),
+            ("world", "ISL", 10), ("world", "PER", 60), ("world", "MAR", 90), ("world", "JPN", 500),
+        ]
+        for (pack, region, daysAgo) in wishes {
+            let ref = RegionRef(packID: pack, regionID: region)
+            guard context.wish(for: ref) == nil else { continue }
+            context.insert(WishlistItem(ref: ref, addedAt: .now.addingTimeInterval(-Double(daysAgo) * 86400)))
+        }
         try? context.save()
     }
 }

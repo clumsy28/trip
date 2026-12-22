@@ -1,6 +1,7 @@
 import AVFoundation
 import Photos
 import PhotosUI
+import Synchronization
 import SwiftUI
 import TripCore
 import UIKit
@@ -48,17 +49,81 @@ nonisolated enum PhotoLibrary {
         return (samples, total)
     }
 
+    /// Loads an asset's image off the main actor, decoded and ready to draw. Cancelling the calling task
+    /// (e.g. a grid cell scrolled away) cancels the PhotoKit request too.
+    @concurrent
     static func image(for id: String, targetSize: CGSize, contentMode: PHImageContentMode = .aspectFill) async -> UIImage? {
-        guard let asset = asset(id) else { return nil }
+        guard !Task.isCancelled, let asset = asset(id) else { return nil }
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat // exactly one callback
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = true
-        return await withCheckedContinuation { continuation in
-            PHImageManager.default().requestImage(for: asset, targetSize: targetSize, contentMode: contentMode,
-                                                  options: options) { image, _ in
-                continuation.resume(returning: image)
+        let request = PendingImageRequest()
+        let image = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard request.begin(continuation) else { return }
+                let requestID = PHImageManager.default().requestImage(
+                    for: asset, targetSize: targetSize, contentMode: contentMode, options: options
+                ) { image, _ in
+                    request.finish(image)
+                }
+                request.attach(requestID)
             }
+        } onCancel: {
+            request.cancel()
+        }
+        guard let image, !Task.isCancelled else { return nil }
+        // Force JPEG/HEIC decoding here instead of lazily on the main thread at first draw.
+        return await image.byPreparingForDisplay() ?? image
+    }
+
+    /// One-shot bridge between a PhotoKit request and a continuation that is resumed exactly once,
+    /// whether the request finishes or the task is cancelled first.
+    private final class PendingImageRequest: Sendable {
+        private struct State {
+            var continuation: CheckedContinuation<UIImage?, Never>?
+            var requestID: PHImageRequestID?
+            var done = false
+        }
+
+        private let state = Mutex(State())
+
+        /// Returns false (and resumes with nil) if the task was already cancelled.
+        func begin(_ continuation: CheckedContinuation<UIImage?, Never>) -> Bool {
+            let alreadyDone = state.withLock { s -> Bool in
+                if s.done { return true }
+                s.continuation = continuation
+                return false
+            }
+            if alreadyDone { continuation.resume(returning: nil) }
+            return !alreadyDone
+        }
+
+        func attach(_ id: PHImageRequestID) {
+            let cancelNow = state.withLock { s -> Bool in
+                s.requestID = id
+                return s.done
+            }
+            if cancelNow { PHImageManager.default().cancelImageRequest(id) }
+        }
+
+        func finish(_ image: UIImage?) {
+            let continuation = state.withLock { s -> CheckedContinuation<UIImage?, Never>? in
+                s.done = true
+                defer { s.continuation = nil }
+                return s.continuation
+            }
+            continuation?.resume(returning: image)
+        }
+
+        func cancel() {
+            let (continuation, requestID) = state.withLock { s -> (CheckedContinuation<UIImage?, Never>?, PHImageRequestID?) in
+                s.done = true
+                defer { s.continuation = nil }
+                return (s.continuation, s.requestID)
+            }
+            if let requestID { PHImageManager.default().cancelImageRequest(requestID) }
+            continuation?.resume(returning: nil)
         }
     }
 
@@ -170,12 +235,27 @@ extension UIImage {
     }
 }
 
+/// Decodes stored image bytes off the main actor.
+nonisolated enum ImageDecoding {
+    @concurrent
+    static func decode(_ data: Data, maxPixel: CGFloat) async -> UIImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        let longest = max(image.size.width, image.size.height) * image.scale
+        if longest > maxPixel * 1.25, longest > 0 {
+            let factor = maxPixel / longest
+            let size = CGSize(width: image.size.width * image.scale * factor, height: image.size.height * image.scale * factor)
+            if let thumbnail = await image.byPreparingThumbnail(ofSize: size) { return thumbnail }
+        }
+        return await image.byPreparingForDisplay() ?? image
+    }
+}
+
 /// Small in-memory cache so grids don't re-request the same thumbnails while scrolling.
-final class ImageCache {
+nonisolated final class ImageCache: @unchecked Sendable { // NSCache is thread-safe
     static let shared = ImageCache()
     private let cache = NSCache<NSString, UIImage>()
 
-    init() { cache.countLimit = 400 }
+    init() { cache.countLimit = 600 }
 
     func image(for key: String) -> UIImage? { cache.object(forKey: key as NSString) }
     func set(_ image: UIImage, for key: String) { cache.setObject(image, forKey: key as NSString) }

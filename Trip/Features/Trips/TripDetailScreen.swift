@@ -21,6 +21,7 @@ struct TripDetailScreen: View {
     var body: some View {
         let place = store.name(of: trip.regionRef)
         let media = trip.mediaList
+        let coverID = media.count > 1 ? trip.cover?.id : nil
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 hero(place: place)
@@ -63,7 +64,7 @@ struct TripDetailScreen: View {
                                 MediaThumbnail(media: item, size: 140)
                                     .aspectRatio(1, contentMode: .fit)
                                     .overlay(alignment: .topTrailing) {
-                                        if item.id == trip.cover?.id && media.count > 1 {
+                                        if item.id == coverID {
                                             Image(systemName: "star.fill")
                                                 .font(.caption2)
                                                 .foregroundStyle(.white)

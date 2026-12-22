@@ -20,6 +20,7 @@ final class AppState {
         static let home = "trip.homeRegionKey"
         static let includeHome = "trip.includeHomeInAutoImport"
         static let onboarded = "trip.hasCompletedOnboarding"
+        static let profile = "trip.profile"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -45,6 +46,17 @@ final class AppState {
         didSet { defaults.set(hasCompletedOnboarding, forKey: Keys.onboarded) }
     }
 
+    /// The signed-in local account; nil shows the welcome / sign-up flow.
+    var profile: UserProfile? {
+        didSet {
+            if let profile, let data = try? JSONEncoder().encode(profile) {
+                defaults.set(data, forKey: Keys.profile)
+            } else {
+                defaults.removeObject(forKey: Keys.profile)
+            }
+        }
+    }
+
     var homeRegion: RegionRef? { homeRegionKey.flatMap(RegionRef.init(key:)) }
 
     init(defaults: UserDefaults = .standard) {
@@ -53,6 +65,13 @@ final class AppState {
         homeRegionKey = defaults.string(forKey: Keys.home)
         includeHomeInAutoImport = defaults.bool(forKey: Keys.includeHome)
         hasCompletedOnboarding = defaults.bool(forKey: Keys.onboarded)
+        profile = defaults.data(forKey: Keys.profile).flatMap { try? JSONDecoder().decode(UserProfile.self, from: $0) }
+    }
+
+    /// Signs out of the local account. Trips, marks and the wishlist stay on the device.
+    func signOut() {
+        ProfilePhotoStore.delete(named: profile?.photoFile)
+        profile = nil
     }
 
     func paint(_ ref: RegionRef) {
@@ -70,8 +89,15 @@ enum LaunchOptions {
     static var seedDemoData: Bool { arguments.contains("-seedDemoData") }
     static var initialTab: AppTab? { value(after: "-initialTab").flatMap(AppTab.init(rawValue:)) }
     static var initialPack: String? { value(after: "-initialPack") }
+    /// UI tests: show the welcome / sign-up flow instead of starting signed in.
+    static var showWelcome: Bool { arguments.contains("-showWelcome") }
 
     #if DEBUG
+    /// `-mapZoom 3` starts the map zoomed in (for screenshots of the zoomed state).
+    static var mapZoom: CGFloat? { value(after: "-mapZoom").flatMap(Double.init).map { CGFloat($0) } }
+    /// `-tripsMode wishlist` opens the trips tab on the wishlist.
+    static var tripsMode: String? { value(after: "-tripsMode") }
+
     private static var openRegionConsumed = false
     private static var openTripConsumed = false
 

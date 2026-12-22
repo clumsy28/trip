@@ -11,21 +11,31 @@ struct RegionSheet: View {
     @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context
     @Query private var matches: [VisitedRegion]
+    @Query private var wishMatches: [WishlistItem]
     @Query private var allMarks: [VisitedRegion]
     @State private var showEditor = false
     @State private var confirmUnmark = false
+    @State private var wishFeedback: Bool?
 
     init(ref: RegionRef, onOpenPack: ((String) -> Void)? = nil) {
         self.ref = ref
         self.onOpenPack = onOpenPack
         let key = ref.key
         _matches = Query(filter: #Predicate<VisitedRegion> { $0.regionKey == key })
+        _wishMatches = Query(filter: #Predicate<WishlistItem> { $0.regionKey == key })
     }
 
     private var mark: VisitedRegion? { matches.first }
     private var region: MapRegion? { store.region(ref) }
     private var trips: [Trip] { mark?.tripList ?? [] }
     private var isHome: Bool { app.homeRegionKey == ref.key }
+    private var isWished: Bool { !wishMatches.isEmpty }
+    /// Visited directly or through a more detailed map (a province of Türkiye ⇒ Türkiye).
+    private var isVisited: Bool {
+        guard let pack = store.pack(ref.packID) else { return mark != nil }
+        return ProgressCalculator.effectiveVisited(in: pack, marks: allMarks.map(\.ref), allPacks: store.packs)
+            .contains(ref.regionID)
+    }
 
     var body: some View {
         NavigationStack {
@@ -60,6 +70,16 @@ struct RegionSheet: View {
                 }
 
                 Section {
+                    Button {
+                        let wished = context.toggleWish(ref)
+                        try? context.save()
+                        wishFeedback = wished
+                    } label: {
+                        Label(isWished ? "İstek listemden çıkar" : "İstek listeme ekle",
+                              systemImage: isWished ? "heart.slash" : "heart")
+                    }
+                    .tint(Theme.wish)
+                    .accessibilityIdentifier("region.wish")
                     if mark == nil {
                         Button {
                             context.markVisited(ref)
@@ -80,6 +100,7 @@ struct RegionSheet: View {
             }
             .navigationTitle(region?.name ?? ref.regionID)
             .navigationBarTitleDisplayMode(.inline)
+            .sensoryFeedback(.success, trigger: wishFeedback) { _, new in new == true }
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
             .sheet(isPresented: $showEditor) {
                 TripEditorView(mode: .create(region: ref))
@@ -100,8 +121,11 @@ struct RegionSheet: View {
                 if let region { Chip(text: region.group, systemImage: "mappin.and.ellipse", tint: .secondary) }
                 if isHome {
                     Chip(text: "Memleketin", systemImage: "house.fill", tint: Theme.home)
-                } else if mark != nil {
-                    Chip(text: "Gidildi", systemImage: "checkmark.seal.fill")
+                } else if isVisited {
+                    Chip(text: isWished ? "Hayalin gerçekleşti" : "Gidildi",
+                         systemImage: isWished ? "sparkles" : "checkmark.seal.fill")
+                } else if isWished {
+                    Chip(text: "İstek listende", systemImage: "heart.fill", tint: Theme.wish)
                 } else {
                     Chip(text: "Henüz gidilmedi", systemImage: "circle.dashed", tint: .secondary)
                 }

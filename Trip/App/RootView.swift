@@ -22,10 +22,8 @@ struct RootView: View {
         .sheet(isPresented: $app.isAutoImportPresented) {
             AutoImportScreen()
         }
-        .sheet(isPresented: Binding(get: { !app.hasCompletedOnboarding },
-                                    set: { if !$0 { app.hasCompletedOnboarding = true } })) {
-            OnboardingView()
-                .interactiveDismissDisabled()
+        .fullScreenCover(isPresented: Binding(get: { app.profile == nil }, set: { _ in })) {
+            WelcomeFlow()
         }
     }
 }

@@ -7,6 +7,8 @@ struct MapCanvasView: View {
     let map: RenderableMap
     /// Fill per region ID; regions not in the dictionary use `Theme.land`.
     let fills: [String: Color]
+    /// Wishlist places: drawn with lavender stripes ("not yet, but soon").
+    var hatched: Set<String> = []
     var selectedID: String?
     /// Region to "pop" when it gets painted.
     var paintEvent: PaintEvent?
@@ -29,6 +31,8 @@ struct MapCanvasView: View {
                     draw(in: &ctx, size: canvasSize, now: timeline.date)
                 }
             }
+            // Soft edges: when zoomed in, the map fades out instead of being cut off hard under the header.
+            .mask { EdgeFadeMask(vertical: 22, horizontal: 8) }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { value in handleTap(at: value.location, size: size) })
             .simultaneousGesture(magnifyGesture(size: size))
@@ -49,7 +53,15 @@ struct MapCanvasView: View {
                 }
             }
             .onChange(of: paintEvent) { _, event in startPainting(event) }
-            .onAppear { startPainting(paintEvent) }
+            .onAppear {
+                #if DEBUG
+                if let initial = LaunchOptions.mapZoom, zoom == 1 {
+                    zoom = min(maxZoom, max(1, initial))
+                    offset = clampedOffset(CGSize(width: size.width * 0.35, height: size.height * 0.2), size: size, zoom: zoom)
+                }
+                #endif
+                startPainting(paintEvent)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(map.pack.name) haritası")
@@ -61,7 +73,7 @@ struct MapCanvasView: View {
     /// Unit space → view space for the current zoom/pan.
     private func transform(for size: CGSize) -> CGAffineTransform {
         let aspect = CGFloat(map.projected.aspectRatio)
-        let base = min(size.width / aspect, size.height) * 0.94
+        let base = min(size.width / aspect, size.height) * 0.92
         let origin = CGPoint(x: (size.width - aspect * base) / 2, y: (size.height - base) / 2)
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         // view = center + offset + (origin + u * base - center) * zoom
@@ -74,7 +86,7 @@ struct MapCanvasView: View {
 
     private func clampedOffset(_ proposed: CGSize, size: CGSize, zoom: CGFloat) -> CGSize {
         let aspect = CGFloat(map.projected.aspectRatio)
-        let base = min(size.width / aspect, size.height) * 0.94
+        let base = min(size.width / aspect, size.height) * 0.92
         let maxX = max(0, (aspect * base * zoom - size.width) / 2) + size.width * 0.2
         let maxY = max(0, (base * zoom - size.height) / 2) + size.height * 0.2
         return CGSize(width: min(maxX, max(-maxX, proposed.width)), height: min(maxY, max(-maxY, proposed.height)))
@@ -107,6 +119,8 @@ struct MapCanvasView: View {
             }
         }
 
+        drawWishes(in: &mapCtx, scale: scale)
+
         let hairline = 0.9 / scale
         for path in map.paths {
             mapCtx.stroke(path, with: .color(Theme.border), lineWidth: hairline)
@@ -124,6 +138,32 @@ struct MapCanvasView: View {
         }
 
         drawLabels(in: &ctx, transform: t, scale: scale)
+    }
+
+    /// Light lavender wash plus diagonal stripes, clipped to each wished region. Stripe spacing and width are
+    /// fixed in screen points, so the pattern looks the same at every zoom level.
+    private func drawWishes(in ctx: inout GraphicsContext, scale: CGFloat) {
+        guard !hatched.isEmpty else { return }
+        let spacing = 5.5 / scale
+        for id in hatched {
+            guard let i = map.indexByID[id] else { continue }
+            let path = map.paths[i]
+            let b = map.projected.regions[i].bounds
+            var layer = ctx
+            layer.clip(to: path, style: FillStyle(eoFill: true))
+            layer.fill(path, with: .color(Theme.wish.opacity(0.28)), style: FillStyle(eoFill: true))
+            var stripes = Path()
+            let width = CGFloat(b.width), height = CGFloat(b.height)
+            var x = CGFloat(b.minX) - height
+            var count = 0
+            while x < CGFloat(b.minX) + width, count < 1500 {
+                stripes.move(to: CGPoint(x: x, y: CGFloat(b.minY) + height))
+                stripes.addLine(to: CGPoint(x: x + height, y: CGFloat(b.minY)))
+                x += spacing
+                count += 1
+            }
+            layer.stroke(stripes, with: .color(Theme.wish.opacity(0.85)), lineWidth: 1.3 / scale)
+        }
     }
 
     private func drawLabels(in ctx: inout GraphicsContext, transform t: CGAffineTransform, scale: CGFloat) {
