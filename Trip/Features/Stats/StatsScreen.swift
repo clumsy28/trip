@@ -177,7 +177,7 @@ struct StatsScreen: View {
         let visitedKeys = Set(marks.map(\.regionKey))
         let fulfilled = wishes.filter { visitedKeys.contains($0.regionKey) }.count
         return StatTile(systemImage: "heart.circle.fill", value: "\(fulfilled)/\(wishes.count)",
-                        label: "İstek listesinden gerçekleşen", tint: Theme.wishIcon)
+                        label: "Gitmek istediğin yerlerden gittiklerin", tint: Theme.wishIcon)
     }
 }
 

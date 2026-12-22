@@ -98,13 +98,13 @@ final class TripSmokeTests: XCTestCase {
         let wish = element(app, "region.wish")
         XCTAssertTrue(wish.waitForExistence(timeout: 10))
         wish.tap()
-        XCTAssertTrue(app.staticTexts["İstek listende"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Gitmek istiyorsun"].waitForExistence(timeout: 5))
 
         app.swipeDown(velocity: .fast)
         app.tabBars.buttons["Geziler"].tap()
         let mode = app.segmentedControls["trips.mode"]
         XCTAssertTrue(mode.waitForExistence(timeout: 5))
-        mode.buttons["İstek listem"].tap()
+        mode.buttons["Gitmek istediğim yerler"].tap()
         XCTAssertTrue(element(app, "wish.TR-36").waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Kars"].exists)
     }

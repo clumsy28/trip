@@ -136,7 +136,7 @@ struct SettingsScreen: View {
                     app.homeRegionKey = nil
                 }
             } message: {
-                Text("Tüm geziler, notlar, işaretler ve istek listen silinir. Galerindeki fotoğraflar etkilenmez.")
+                Text("Tüm geziler, notlar, işaretler ve gitmek istediğin yerler silinir. Galerindeki fotoğraflar etkilenmez.")
             }
         }
     }

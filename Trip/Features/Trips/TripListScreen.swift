@@ -42,7 +42,7 @@ struct TripListScreen: View {
                 Section {
                     Picker("Görünüm", selection: $mode.animation(.snappy)) {
                         Text("Gezilerim").tag(TripListMode.trips)
-                        Text("İstek listem").tag(TripListMode.wishlist)
+                        Text("Gitmek istediğim yerler").tag(TripListMode.wishlist)
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("trips.mode")
@@ -59,7 +59,7 @@ struct TripListScreen: View {
             .background(Theme.background)
             .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: mode == .trips ? "Gezi, şehir veya not ara" : "İstek listende ara")
+                        prompt: mode == .trips ? "Gezi, şehir veya not ara" : "Gitmek istediğin yerlerde ara")
             .navigationTitle("Geziler")
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
             .toolbar {
@@ -76,7 +76,7 @@ struct TripListScreen: View {
                     Button {
                         if mode == .trips { showEditor = true } else { showWishPicker = true }
                     } label: {
-                        Label(mode == .trips ? "Yeni gezi" : "İstek listesine ekle", systemImage: "plus")
+                        Label(mode == .trips ? "Yeni gezi" : "Gitmek istediğim yerlere ekle", systemImage: "plus")
                     }
                     .accessibilityIdentifier(mode == .trips ? "trips.add" : "wishlist.add")
                 }
@@ -171,7 +171,7 @@ struct TripListScreen: View {
 
         if wishes.isEmpty {
             ContentUnavailableView {
-                Label("İstek listen boş", systemImage: "heart")
+                Label("Henüz gitmek istediğin bir yer yok", systemImage: "heart")
             } description: {
                 Text("Gitmek istediğin il ve ülkeleri ekle. Haritada çizgili görünürler; gittikçe burada işaretlenir.")
             } actions: {
@@ -193,7 +193,7 @@ struct TripListScreen: View {
                     .listRowBackground(Color.clear)
             }
             if !open.isEmpty {
-                Section("Gidilecekler (\(open.count))") {
+                Section("Henüz gitmediklerin (\(open.count))") {
                     ForEach(open) { wish in
                         wishButton(wish, fulfilled: false)
                             .swipeActions(edge: .leading) {
@@ -211,7 +211,7 @@ struct TripListScreen: View {
                 }
             }
             if !done.isEmpty {
-                Section("Gerçekleşenler (\(done.count))") {
+                Section("Gittiklerin (\(done.count))") {
                     ForEach(done) { wish in
                         wishButton(wish, fulfilled: true)
                             .swipeActions(edge: .trailing) { deleteAction(wish) }
@@ -254,10 +254,10 @@ struct TripListScreen: View {
             }
             .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 3) {
-                Text(fulfilled == 0 ? "\(total) hayal seni bekliyor" : "\(total) hayalinden \(fulfilled) tanesi gerçekleşti")
+                Text(fulfilled == 0 ? "\(total) yer seni bekliyor" : "\(total) yerden \(fulfilled) tanesine gittin")
                     .font(.headline)
-                Text(oldestOpen.map { "En eski hayalin \(store.name(of: $0.ref)). Ne zaman gidiyoruz?" }
-                     ?? "Hepsini gezdin! Yeni hayaller ekle.")
+                Text(oldestOpen.map { "En çok beklettiğin yer \(store.name(of: $0.ref)). Ne zaman gidiyoruz?" }
+                     ?? "Hepsine gittin! Yeni yerler ekle.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

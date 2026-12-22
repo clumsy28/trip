@@ -256,27 +256,45 @@ struct MapLegend: View {
     var showWish = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            item(Theme.visitRamp[0], "1")
-            item(Theme.visitRamp[1], "2")
-            item(Theme.visitRamp[2], "3+")
-            if showHome { item(Theme.home, "Memleket") }
-            if showWish {
-                HStack(spacing: 4) {
-                    Image(systemName: "heart.fill")
-                        .imageScale(.small)
-                        .foregroundStyle(Theme.wish)
-                    Text("İstek")
-                }
+        // One row when it fits; otherwise two rows rather than breaking "Memleket" mid-word.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                counts
+                extras
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) { counts }
+                HStack(spacing: 10) { extras }
             }
         }
+        .lineLimit(1)
         .font(.caption.weight(.medium))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Theme.card, in: Capsule())
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // Map chrome: it keeps growing up to xxLarge, beyond that it would cover the map.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Renkler gezi sayısını gösterir")
+    }
+
+    @ViewBuilder private var counts: some View {
+        item(Theme.visitRamp[0], "1")
+        item(Theme.visitRamp[1], "2")
+        item(Theme.visitRamp[2], "3+")
+    }
+
+    @ViewBuilder private var extras: some View {
+        if showHome { item(Theme.home, "Memleket") }
+        if showWish {
+            HStack(spacing: 4) {
+                Image(systemName: "heart.fill")
+                    .imageScale(.small)
+                    .foregroundStyle(Theme.wish)
+                Text("Gitmek istediğim")
+            }
+        }
     }
 
     private func item(_ color: Color, _ text: String) -> some View {

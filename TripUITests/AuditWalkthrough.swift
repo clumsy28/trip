@@ -238,7 +238,7 @@ final class AuditWalkthrough: XCTestCase {
         app.swipeDown()
         app.swipeDown()
         pause()
-        tap(app.segmentedControls["trips.mode"].buttons["İstek listem"])
+        tap(app.segmentedControls["trips.mode"].buttons["Gitmek istediğim yerler"])
         pause()
         shot(app, "wishlist")
         audit(app, "wishlist")

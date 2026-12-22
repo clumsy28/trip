@@ -75,7 +75,7 @@ struct RegionSheet: View {
                         try? context.save()
                         wishFeedback = wished
                     } label: {
-                        Label(isWished ? "İstek listemden çıkar" : "İstek listeme ekle",
+                        Label(isWished ? "Gitmek istediğim yerlerden çıkar" : "Gitmek istediğim yerlere ekle",
                               systemImage: isWished ? "heart.slash" : "heart")
                     }
                     .tint(Theme.wishText)
@@ -123,10 +123,10 @@ struct RegionSheet: View {
                 if isHome {
                     Chip(text: "Memleketin", systemImage: "house.fill", style: .home)
                 } else if isVisited {
-                    Chip(text: isWished ? "Hayalin gerçekleşti" : "Gidildi",
+                    Chip(text: isWished ? "Gitmek istiyordun, gittin!" : "Gidildi",
                          systemImage: isWished ? "sparkles" : "checkmark.seal.fill")
                 } else if isWished {
-                    Chip(text: "İstek listende", systemImage: "heart.fill", style: .wish)
+                    Chip(text: "Gitmek istiyorsun", systemImage: "heart.fill", style: .wish)
                 } else {
                     Chip(text: "Henüz gidilmedi", systemImage: "circle.dashed", style: .neutral)
                 }

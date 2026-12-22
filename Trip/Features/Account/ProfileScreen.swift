@@ -102,7 +102,7 @@ struct ProfileScreen: View {
                 }
                 .accessibilityIdentifier("profile.signOut")
             } footer: {
-                Text("Hesabın bu cihazda tutulur. Çıkış yapınca gezilerin, haritan ve istek listen silinmez.")
+                Text("Hesabın bu cihazda tutulur. Çıkış yapınca gezilerin, haritan ve gitmek istediğin yerler silinmez.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -136,14 +136,15 @@ struct ProfileScreen: View {
         let countries = store.pack("world").map {
             ProgressCalculator.effectiveVisited(in: $0, marks: refs, allPacks: store.packs).count
         } ?? 0
-        return HStack(spacing: 0) {
+        // Top-aligned so the numbers stay on one line when a label wraps ("gitmek istediğin yer").
+        return HStack(alignment: .top, spacing: 0) {
             stat(provinces, "il")
-            Divider().frame(height: 34)
+            Divider().frame(height: 34).padding(.top, 6)
             stat(countries, "ülke")
-            Divider().frame(height: 34)
+            Divider().frame(height: 34).padding(.top, 6)
             stat(trips.count, "gezi")
-            Divider().frame(height: 34)
-            stat(wishes.count, "istek")
+            Divider().frame(height: 34).padding(.top, 6)
+            stat(wishes.count, "gitmek istediğin yer")
         }
         .padding(.vertical, 14)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -157,9 +158,9 @@ struct ProfileScreen: View {
             Text(label)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
         .accessibilityElement(children: .combine)
     }
 
