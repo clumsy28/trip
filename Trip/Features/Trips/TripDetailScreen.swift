@@ -157,7 +157,7 @@ struct TripDetailScreen: View {
                         .tracking(1.2)
                         .foregroundStyle(.white.opacity(0.85))
                     Text(title)
-                        .font(.heroTitle)
+                        .heroTitleStyle()
                         .lineLimit(3)
                     Text(heroMeta)
                         .font(.subheadline.weight(.medium))

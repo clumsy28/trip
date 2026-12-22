@@ -34,12 +34,26 @@ struct TripMain: App {
         _appState = State(initialValue: state)
     }
 
+    /// DEBUG `-appearance dark|light`; nil follows the system.
+    private static var forcedScheme: ColorScheme? {
+        #if DEBUG
+        switch LaunchOptions.appearance {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+        #else
+        return nil
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(appState)
                 .environment(mapStore)
                 .tint(Theme.accent)
+                .preferredColorScheme(Self.forcedScheme)
         }
         .modelContainer(container)
     }

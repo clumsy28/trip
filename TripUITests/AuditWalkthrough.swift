@@ -141,6 +141,11 @@ final class AuditWalkthrough: XCTestCase {
         search.typeText("ant")
         pause()
         shot(app, "search-typed")
+        app.swipeDown()
+        pause()
+        shot(app, "search-after-swipe")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Swipe didn't dismiss the keyboard on region search")
+        XCTAssertTrue(el(app, "region.TR-07").exists, "Swipe closed the region search")
         tap(el(app, "region.TR-07"))
         pause(1.2)
         shot(app, "region-sheet")
@@ -160,6 +165,12 @@ final class AuditWalkthrough: XCTestCase {
         }
         pause()
         shot(app, "editor-typed-keyboard")
+        // A slow drag inside the notes (moving the caret / a selection handle) must not close the keyboard.
+        let from = notes.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2))
+        let to = notes.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))
+        from.press(forDuration: 0.6, thenDragTo: to, withVelocity: 60, thenHoldForDuration: 0.3)
+        pause(0.5)
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "Dragging inside the notes closed the keyboard")
         app.swipeDown()
         pause()
         shot(app, "editor-after-swipe")
@@ -230,13 +241,19 @@ final class AuditWalkthrough: XCTestCase {
             app.swipeDown(velocity: .fast)
             pause()
         }
+        pause(1)
         tap(el(app, "wishlist.add"))
+        XCTAssertTrue(app.staticTexts["Nereye gitmek istiyorsun?"].waitForExistence(timeout: 5), "Wish picker didn't open")
         pause()
-        let search = app.searchFields.firstMatch
+        let search = app.searchFields["İl veya ülke ara"]
         tap(search)
         search.typeText("norv")
         pause()
         shot(app, "wish-add-search")
+        app.swipeDown()
+        pause()
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Swipe didn't dismiss the keyboard on wish search")
+        XCTAssertTrue(el(app, "region.NOR").exists, "Swipe closed the wish picker")
         if el(app, "region.NOR").waitForExistence(timeout: 3) { el(app, "region.NOR").tap() }
         pause(1)
         shot(app, "wishlist-added")

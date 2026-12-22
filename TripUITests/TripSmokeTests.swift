@@ -67,7 +67,9 @@ final class TripSmokeTests: XCTestCase {
 
         // The keyboard must not cover the primary button, and scrolling down must dismiss it.
         let keyboard = app.keyboards.firstMatch
-        if keyboard.waitForExistence(timeout: 3) {
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 3),
+                      "Software keyboard didn't appear (is the simulator's hardware keyboard connected?)")
+        if keyboard.exists {
             XCTAssertLessThanOrEqual(create.frame.maxY, keyboard.frame.minY + 1, "Button hidden behind the keyboard")
             let avatar = app.buttons["✈️"]
             XCTAssertLessThanOrEqual(avatar.frame.maxY, create.frame.minY, "Avatar row hidden behind the button")
@@ -109,24 +111,42 @@ final class TripSmokeTests: XCTestCase {
 
     /// Requires geotagged photos in the simulator library (see Tools/make_test_photos.swift) and photo access.
     func testAutoImportSuggestsTripsFromPhotos() throws {
-        addUIInterruptionMonitor(withDescription: "Photos permission") { alert in
-            for label in ["Allow Full Access", "Tam Erişime İzin Ver", "Allow Access to All Photos"] where alert.buttons[label].exists {
-                alert.buttons[label].tap()
-                return true
-            }
-            return false
-        }
         let app = launch(["-autoImport"])
-        app.tap() // lets the interruption monitor run if an alert is up
 
+        // The photo permission prompt belongs to SpringBoard. An interruption monitor only runs on the next
+        // interaction with the app, and nothing interacts while we wait for the scan, so answer it directly.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allowLabels = ["Tam Erişime İzin Ver", "Allow Full Access", "Allow Access to All Photos"]
         let apply = element(app, "autoImport.apply")
         let none = app.staticTexts["Yeni gezi bulunamadı"]
-        let appeared = apply.waitForExistence(timeout: 30) || none.exists
+        let deadline = Date().addingTimeInterval(45)
+        let denied = app.staticTexts["Galeri erişimi gerekiyor"]
+        while Date() < deadline, !apply.exists, !none.exists, !denied.exists {
+            prompt: for host in [springboard, app] {
+                for label in allowLabels {
+                    let allow = host.buttons[label].firstMatch
+                    if allow.exists {
+                        allow.tap()
+                        break prompt
+                    }
+                }
+            }
+            _ = apply.waitForExistence(timeout: 1)
+        }
+        if denied.exists {
+            throw XCTSkip("Photo access for Trip is denied on this simulator (Settings > Trip > Photos)")
+        }
+        let appeared = apply.exists || none.exists
         XCTAssertTrue(appeared, "Scan did not finish")
         if !apply.exists {
             throw XCTSkip("No geotagged test photos in this simulator's library")
         }
 
+        // Trip's fixture photos are mostly in Türkiye; Apple's default sample library has none there.
+        let turkish = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Türkiye"))
+        if !turkish.firstMatch.exists {
+            throw XCTSkip("This library has geotagged photos, but not Trip's test photos (Tools/make_test_photos.swift)")
+        }
         XCTAssertTrue(app.staticTexts["İzmir, Türkiye"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Fransa"].firstMatch.exists)
         apply.tap()

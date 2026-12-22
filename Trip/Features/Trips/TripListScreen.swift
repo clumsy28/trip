@@ -57,6 +57,7 @@ struct TripListScreen: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
+            .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: mode == .trips ? "Gezi, şehir veya not ara" : "İstek listende ara")
             .navigationTitle("Geziler")
@@ -125,10 +126,8 @@ struct TripListScreen: View {
                     app.isAutoImportPresented = true
                 } label: {
                     Label("Fotoğraflarımdan bul", systemImage: "sparkles")
-                        .padding(.horizontal, 8)
                 }
-                .buttonStyle(.primary)
-                .fixedSize()
+                .buttonStyle(.primaryCompact)
                 Button("Elle gezi ekle") { showEditor = true }
             }
             .listRowBackground(Color.clear)
@@ -180,10 +179,8 @@ struct TripListScreen: View {
                     showWishPicker = true
                 } label: {
                     Label("Yer ekle", systemImage: "plus")
-                        .padding(.horizontal, 8)
                 }
-                .buttonStyle(.primary)
-                .fixedSize()
+                .buttonStyle(.primaryCompact)
                 .accessibilityIdentifier("wishlist.emptyAdd")
             }
             .listRowBackground(Color.clear)

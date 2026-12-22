@@ -24,7 +24,7 @@ Gezdiğin yerleri haritada boyayan, her şehre tarihli geziler, fotoğraflar, vi
 - **İstek listesi:** Gitmek istediğin yerler haritada çizgili görünür; gidince "hayalin gerçekleşti" olur.
 - **İlerleme ve grafikler:** İl/ülke sayısına veya yüzölçümüne göre yüzde, 7 coğrafi bölge / kıta bazında ilerleme, yıl × ay gezi takvimi, öne çıkanlar (en çok gidilen, en uzun gezi, son keşif…).
 - **Fotoğraflardan otomatik gezi bulma:** Galerideki konum + tarih bilgisinden gezileri çıkarır, sen onaylarsın.
-- **Erişilebilirlik:** Karanlık mod, büyük yazı boyutları, Hareketi Azalt ve Kontrastı Artır desteği; VoiceOver etiketleri.
+- **Erişilebilirlik:** Karanlık mod; büyük yazı boyutları (en büyük erişilebilirlik boyutlarında düzen tek sütuna geçer, başlıklar kelime bölünmesin diye Erişilebilirlik 1 boyutunda durur); Kontrastı Artır açıkken ana butonlar koyulaşır; Hareketi Azalt açıkken halka ve harita animasyonları kapanır; VoiceOver etiketleri.
 
 ## Otomatik gezi bulma nasıl çalışır?
 
@@ -89,7 +89,7 @@ xcrun simctl privacy booted grant photos com.clumsy28.trip
 
 ### Debug başlatma argümanları
 
-`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`.
+`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-appearance dark|light` (simülatör ayarından bağımsız koyu/açık mod), `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`.
 
 ### Ekran ekran gezinti (UX denetimi)
 
@@ -98,6 +98,7 @@ xcrun simctl privacy booted grant photos com.clumsy28.trip
 ```bash
 TEST_RUNNER_TRIP_AUDIT=1 xcodebuild test -project Trip.xcodeproj -scheme Trip \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:TripUITests/AuditWalkthrough
+# Koyu mod için: TEST_RUNNER_TRIP_AUDIT_ARGS="-appearance dark"
 # Büyük yazı için: TEST_RUNNER_TRIP_AUDIT_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
 ```
 

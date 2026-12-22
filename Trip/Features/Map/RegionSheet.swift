@@ -116,7 +116,7 @@ struct RegionSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(region?.name ?? ref.regionID)
-                .font(.heroTitle)
+                .heroTitleStyle()
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
                 if let region { Chip(text: region.group, systemImage: "mappin.and.ellipse", style: .neutral) }

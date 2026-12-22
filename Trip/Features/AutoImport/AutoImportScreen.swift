@@ -205,8 +205,7 @@ struct AutoImportScreen: View {
             Button("Ayarları aç") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
-            .buttonStyle(.primary)
-            .fixedSize()
+            .buttonStyle(.primaryCompact)
         }
     }
 

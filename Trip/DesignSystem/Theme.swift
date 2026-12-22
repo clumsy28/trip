@@ -88,6 +88,14 @@ enum Theme {
 }
 
 /// Three type voices: serif for memories (places, trip titles, notes), rounded for numbers, SF for the rest.
+extension View {
+    /// The hero title voice. Display-size text stops growing at Accessibility 1: beyond that a long Turkish
+    /// word ("fotoğraflarından") no longer fits the width and SwiftUI breaks it mid-word.
+    func heroTitleStyle() -> some View {
+        font(.heroTitle).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
 extension Font {
     /// Trip / region / welcome hero title.
     static let heroTitle = Font.system(.largeTitle, design: .serif, weight: .semibold)

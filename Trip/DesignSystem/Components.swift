@@ -136,6 +136,8 @@ struct RegionSilhouette: View {
 
 /// The one loud button on a screen: coral capsule, label in `onAccent`, 40% when disabled.
 struct PrimaryButtonStyle: ButtonStyle {
+    /// Full width by default; `compact` hugs its label (empty states), so no `.fixedSize()` is needed.
+    var compact = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -146,8 +148,12 @@ struct PrimaryButtonStyle: ButtonStyle {
         return configuration.label
             .font(.headline)
             .foregroundStyle(label)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
+            .labelStyle(.titleAndIcon)
+            .multilineTextAlignment(.center)
+            // Side room so the capsule's round ends never cut into the text.
+            .padding(.horizontal, 24)
+            .frame(maxWidth: compact ? nil : .infinity)
+            .padding(.vertical, compact ? 13 : 16)
             .background(fill, in: Capsule())
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)
@@ -157,6 +163,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == PrimaryButtonStyle {
     static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
+    static var primaryCompact: PrimaryButtonStyle { PrimaryButtonStyle(compact: true) }
 }
 
 struct CardBackground: ViewModifier {
@@ -173,10 +180,13 @@ extension View {
 
     /// Inside a sheet whose swipe-to-close is disabled (unsaved changes), a downward swipe never reaches the
     /// scroll view, so `.scrollDismissesKeyboard` alone doesn't fire. This closes the keyboard on that swipe too.
+    /// Only a quick downward flick counts, so slowly dragging the caret or a selection handle keeps editing.
     func swipeDownDismissesKeyboard() -> some View {
         simultaneousGesture(
-            DragGesture(minimumDistance: 12).onChanged { value in
-                guard value.translation.height > 12, value.translation.height > abs(value.translation.width) else { return }
+            DragGesture(minimumDistance: 20).onEnded { value in
+                let dy = value.translation.height
+                let flick = value.predictedEndTranslation.height - dy
+                guard dy > 30, dy > abs(value.translation.width) * 1.5, flick > 60 else { return }
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
         )

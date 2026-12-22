@@ -52,6 +52,10 @@ struct RegionPickerView: View {
                 }
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "İl veya ülke ara")
+            .scrollDismissesKeyboard(.immediately)
+            .swipeDownDismissesKeyboard()
+            // While a search is typed, a swipe closes the keyboard instead of the whole picker.
+            .interactiveDismissDisabled(!query.isEmpty)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

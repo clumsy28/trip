@@ -152,7 +152,7 @@ struct WelcomeFlow: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(isReturningUser ? "Profilini oluştur" : "Trip'e hoş geldin")
-                        .font(.heroTitle)
+                        .heroTitleStyle()
                     Text(isReturningUser ? "Gezilerin ve haritan yerinde. Sana nasıl seslenelim?"
                                          : "Gezdiğin yerleri boya, anılarını şehir şehir sakla.")
                         .font(.callout)
@@ -235,7 +235,7 @@ struct WelcomeFlow: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Nerede yaşıyorsun?")
-                        .font(.heroTitle)
+                        .heroTitleStyle()
                     Text("Memleketin haritada mavi görünür; orada çektiğin fotoğraflar gezi sayılmaz.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -316,7 +316,7 @@ struct WelcomeFlow: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Gezilerini fotoğraflarından bulalım mı?")
-                        .font(.heroTitle)
+                        .heroTitleStyle()
                     Text("Fotoğraflarının konum ve tarihinden hangi şehirde ne zaman olduğunu çıkarırız. Tarama telefonunda yapılır, hiçbir şey dışarı gönderilmez.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
