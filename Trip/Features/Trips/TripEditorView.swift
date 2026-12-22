@@ -33,6 +33,7 @@ struct TripEditorView: View {
     @State private var inferredHint: String?
     @State private var accessDenied = false
     @State private var confirmDiscard = false
+    @State private var notesFrame: CGRect?
 
     init(mode: Mode, onSaved: ((Trip) -> Void)? = nil) {
         self.mode = mode
@@ -103,6 +104,7 @@ struct TripEditorView: View {
                     TextField("Neler yaşadın, nereleri gördün?", text: $notes, axis: .vertical)
                         .lineLimit(4...12)
                         .accessibilityIdentifier("editor.notes")
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { notesFrame = $0 }
                 }
 
                 Section {
@@ -128,7 +130,7 @@ struct TripEditorView: View {
                 }
             }
             .scrollDismissesKeyboard(.immediately)
-            .swipeDownDismissesKeyboard()
+            .swipeDownDismissesKeyboard(excluding: notesFrame)
             // A swipe that was meant to close the keyboard must never throw away what was typed.
             .interactiveDismissDisabled(hasChanges)
             .navigationTitle(isEditing ? "Geziyi düzenle" : "Yeni gezi")

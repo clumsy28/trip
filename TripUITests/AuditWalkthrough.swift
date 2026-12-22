@@ -71,6 +71,13 @@ final class AuditWalkthrough: XCTestCase {
         return true
     }
 
+    /// A slow pull that pauses before lifting – how people often drag a keyboard away. Unlike `swipeDown()`
+    /// it has no release velocity, so it catches a dismissal that only reacts to flicks.
+    private func slowDragDown(from start: XCUICoordinate, by points: CGFloat = 200) {
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: points)),
+                    withVelocity: 140, thenHoldForDuration: 0.6)
+    }
+
     private func pause(_ seconds: Double = 0.8) {
         Thread.sleep(forTimeInterval: seconds)
     }
@@ -171,7 +178,18 @@ final class AuditWalkthrough: XCTestCase {
         from.press(forDuration: 0.6, thenDragTo: to, withVelocity: 60, thenHoldForDuration: 0.3)
         pause(0.5)
         XCTAssertTrue(app.keyboards.firstMatch.exists, "Dragging inside the notes closed the keyboard")
-        app.swipeDown()
+        // A slow pull that starts outside the notes closes it.
+        slowDragDown(from: el(app, "Başlangıç").coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)))
+        pause()
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "A slow pull didn't dismiss the keyboard in the editor")
+        XCTAssertTrue(el(app, "editor.save").exists, "A slow pull closed the editor")
+        // And so does a quick swipe.
+        tap(notes)
+        pause()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "Keyboard didn't come back on the notes")
+        el(app, "Bitiş").coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: el(app, "Bitiş").coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 6)),
+                   withVelocity: .fast, thenHoldForDuration: 0)
         pause()
         shot(app, "editor-after-swipe")
         XCTAssertTrue(el(app, "editor.save").exists, "Swipe closed the editor and lost the typed text")
@@ -319,6 +337,12 @@ final class AuditWalkthrough: XCTestCase {
         }
         pause()
         shot(app, "profile-name-keyboard")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "Keyboard didn't appear on the profile name")
+        slowDragDown(from: name.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -70)))
+        pause()
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "A slow pull didn't dismiss the keyboard on the profile")
+        tap(name)
+        pause()
         app.swipeDown()
         pause()
         shot(app, "profile-after-swipe")

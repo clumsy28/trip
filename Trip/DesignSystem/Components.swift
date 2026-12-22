@@ -179,14 +179,16 @@ extension View {
     func card() -> some View { modifier(CardBackground()) }
 
     /// Inside a sheet whose swipe-to-close is disabled (unsaved changes), a downward swipe never reaches the
-    /// scroll view, so `.scrollDismissesKeyboard` alone doesn't fire. This closes the keyboard on that swipe too.
-    /// Only a quick downward flick counts, so slowly dragging the caret or a selection handle keeps editing.
-    func swipeDownDismissesKeyboard() -> some View {
+    /// scroll view, so `.scrollDismissesKeyboard` alone doesn't fire. This closes the keyboard on that swipe too,
+    /// fast or slow. A drag that starts inside `excluded` (a multi-line text field's frame in global coordinates)
+    /// is moving the caret or a selection handle, so it keeps the keyboard.
+    func swipeDownDismissesKeyboard(excluding excluded: CGRect? = nil) -> some View {
         simultaneousGesture(
-            DragGesture(minimumDistance: 20).onEnded { value in
+            DragGesture(minimumDistance: 20, coordinateSpace: .global).onEnded { value in
+                // A little extra room above and below for the selection handles.
+                if let excluded, excluded.insetBy(dx: 0, dy: -16).contains(value.startLocation) { return }
                 let dy = value.translation.height
-                let flick = value.predictedEndTranslation.height - dy
-                guard dy > 30, dy > abs(value.translation.width) * 1.5, flick > 60 else { return }
+                guard dy > 30, dy > abs(value.translation.width) * 1.5 else { return }
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
         )
