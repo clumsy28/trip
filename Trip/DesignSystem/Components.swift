@@ -1,4 +1,5 @@
 import SwiftUI
+import TripCore
 import UIKit
 
 /// Shows a Photos library asset (or a stored fallback), filling its frame and clipping.
@@ -93,7 +94,7 @@ struct MediaThumbnail: View {
     }
 }
 
-/// A trip's cover photo, or a gradient with the place's initial.
+/// A trip's cover photo, or a warm gradient with the place's own silhouette.
 struct TripCoverView: View {
     let trip: Trip
     var placeName: String
@@ -104,15 +105,58 @@ struct TripCoverView: View {
             MediaThumbnail(media: cover, size: size)
         } else {
             Theme.coverGradient(for: trip.regionRef?.key ?? trip.title)
-                .overlay {
-                    Text(String(placeName.prefix(1)))
-                        .font(.system(size: 200, weight: .bold, design: .rounded))
-                        .minimumScaleFactor(0.05)
-                        .padding(size > 300 ? 40 : 14)
-                        .foregroundStyle(.white.opacity(0.85))
-                }
+                .overlay { RegionSilhouette(ref: trip.regionRef).padding(size > 300 ? 36 : 12) }
         }
     }
+}
+
+/// The outline of a province / country from the bundled map, as a soft white shape.
+struct RegionSilhouette: View {
+    let ref: RegionRef?
+    var opacity: Double = 0.32
+
+    @Environment(MapPackStore.self) private var store
+
+    var body: some View {
+        Canvas { ctx, size in
+            guard let ref, let map = Optional(store.renderable(ref.packID)),
+                  let i = map.indexByID[ref.regionID] else { return }
+            let path = map.paths[i]
+            let box = path.boundingRect
+            guard box.width > 0, box.height > 0 else { return }
+            let scale = min(size.width / box.width, size.height / box.height)
+            ctx.translateBy(x: (size.width - box.width * scale) / 2 - box.minX * scale,
+                            y: (size.height - box.height * scale) / 2 - box.minY * scale)
+            ctx.scaleBy(x: scale, y: scale)
+            ctx.fill(path, with: .color(.white.opacity(opacity)), style: FillStyle(eoFill: true))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The one loud button on a screen: coral capsule, label in `onAccent`, 40% when disabled.
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func makeBody(configuration: Configuration) -> some View {
+        // Disabled: a soft pink pill with muted coral text – clearly "not yet", still legible in dark mode.
+        let fill: Color = !isEnabled ? Theme.accentSoft : (contrast == .increased ? Color(hex: 0xC43D4D) : Theme.accent)
+        let label: Color = !isEnabled ? Theme.accentText.opacity(0.6) : (contrast == .increased ? .white : Theme.onAccent)
+        return configuration.label
+            .font(.headline)
+            .foregroundStyle(label)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(fill, in: Capsule())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+            .contentShape(Capsule())
+    }
+}
+
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
 }
 
 struct CardBackground: ViewModifier {
@@ -126,23 +170,45 @@ struct CardBackground: ViewModifier {
 
 extension View {
     func card() -> some View { modifier(CardBackground()) }
+
+    /// Inside a sheet whose swipe-to-close is disabled (unsaved changes), a downward swipe never reaches the
+    /// scroll view, so `.scrollDismissesKeyboard` alone doesn't fire. This closes the keyboard on that swipe too.
+    func swipeDownDismissesKeyboard() -> some View {
+        simultaneousGesture(
+            DragGesture(minimumDistance: 12).onChanged { value in
+                guard value.translation.height > 12, value.translation.height > abs(value.translation.width) else { return }
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
+        )
+    }
 }
 
 struct Chip: View {
+    enum Style { case accent, home, wish, neutral }
+
     let text: String
     var systemImage: String?
-    var tint: Color = Theme.accent
+    var style: Style = .accent
+
+    private var colors: (text: Color, fill: Color) {
+        switch style {
+        case .accent: (Theme.accentText, Theme.accentSoft)
+        case .home: (Theme.homeText, Theme.home.opacity(0.16))
+        case .wish: (Theme.wishText, Theme.wishSoft)
+        case .neutral: (.secondary, Theme.placeholder)
+        }
+    }
 
     var body: some View {
         HStack(spacing: 4) {
             if let systemImage { Image(systemName: systemImage) }
             Text(text)
         }
-        .font(.caption.weight(.semibold))
+        .font(.footnote.weight(.semibold))
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .foregroundStyle(tint)
-        .background(tint.opacity(0.14), in: Capsule())
+        .foregroundStyle(colors.text)
+        .background(colors.fill, in: Capsule())
     }
 }
 
@@ -151,19 +217,26 @@ struct ProgressRing: View {
     let fraction: Double
     var lineWidth: CGFloat = 14
 
-    @State private var shown: Double = 0
+    /// Rings animate in the first time they appear in a session, then show their value directly.
+    private static var hasAnimated = false
+    @State private var shown: Double = ProgressRing.hasAnimated ? -1 : 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             Circle()
                 .stroke(Theme.placeholder, lineWidth: lineWidth)
             Circle()
-                .trim(from: 0, to: max(0.001, shown))
+                .trim(from: 0, to: shown < 0 ? fraction : shown)
                 .stroke(Theme.progressGradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
-        .onAppear { withAnimation(.spring(duration: 1.1)) { shown = fraction } }
-        .onChange(of: fraction) { _, new in withAnimation(.spring(duration: 0.8)) { shown = new } }
+        .onAppear {
+            guard shown >= 0 else { return }
+            if reduceMotion { shown = fraction } else { withAnimation(.spring(duration: 0.9, bounce: 0.15)) { shown = fraction } }
+            ProgressRing.hasAnimated = true
+        }
+        .onChange(of: fraction) { _, new in withAnimation(.spring(duration: 0.8, bounce: 0.15)) { shown = new } }
     }
 }
 
@@ -171,23 +244,28 @@ struct StatTile: View {
     let systemImage: String
     let value: String
     let label: String
-    var tint: Color = Theme.accent
+    var tint: Color = Theme.IconTint.coral
+    /// Place names are set in the serif "memory" voice; numbers in rounded.
+    var valueIsPlace = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SettingsIcon(systemImage: systemImage, tint: tint, size: 34)
-            Text(value)
-                .font(.title3.weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsIcon(systemImage: systemImage, tint: tint, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(value)
+                    .font(valueIsPlace ? .system(.title3, design: .serif, weight: .semibold) : .number(.title2))
+                    .monospacedDigit()
+                    .lineLimit(2)
+                Text(label)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+        .padding(16)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -202,7 +280,7 @@ struct SettingsIcon: View {
             .font(.system(size: size * 0.5, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(tint.gradient, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+            .background(tint, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
             .accessibilityHidden(true)
     }
 }

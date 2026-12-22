@@ -116,17 +116,18 @@ struct RecentTripsStrip: View {
                                 .overlay(alignment: .bottomLeading) {
                                     VStack(alignment: .leading, spacing: 0) {
                                         Text(place)
-                                            .font(.caption.weight(.bold))
+                                            .font(.system(.subheadline, design: .serif, weight: .semibold))
+                                            .lineLimit(1)
                                         Text(Format.monthYear(trip.startDate))
-                                            .font(.caption2)
+                                            .font(.caption2.weight(.medium))
                                             .opacity(0.9)
                                     }
                                     .foregroundStyle(.white)
-                                    .shadow(color: .black.opacity(0.4), radius: 3)
                                     .padding(8)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(LinearGradient(colors: [.clear, .black.opacity(0.45)],
+                                    .background(LinearGradient(colors: [.clear, .black.opacity(0.7)],
                                                                startPoint: .top, endPoint: .bottom))
+                                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
                                 }
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
@@ -155,8 +156,8 @@ struct GroupStrip: View {
                             Text(group.name)
                                 .font(.caption.weight(.semibold))
                                 .lineLimit(1)
-                            Text("\(group.visited)/\(group.total) · \(Format.percent(group.fraction))")
-                                .font(.caption2)
+                            Text("\(group.visited)/\(group.total)")
+                                .font(.number(.caption, weight: .medium))
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         }
@@ -226,15 +227,17 @@ struct ProgressPill: View {
     var body: some View {
         HStack(spacing: 12) {
             ProgressRing(fraction: progress.fraction, lineWidth: 5)
-                .frame(width: 30, height: 30)
-            VStack(alignment: .leading, spacing: 1) {
+                .frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 0) {
                 Text(Format.percent(progress.fraction))
-                    .font(.headline.weight(.bold))
-                    .contentTransition(.numericText())
-                Text("\(progress.visited)/\(progress.total) \(unitName) gezildi")
-                    .font(.caption)
+                    .font(.number(.title3))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: progress.fraction))
+                Text("\(progress.visited)/\(progress.total) \(unitName)")
+                    .font(.number(.caption, weight: .medium))
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
+                    .contentTransition(.numericText(value: Double(progress.visited)))
             }
         }
         .padding(.vertical, 8)
@@ -261,13 +264,14 @@ struct MapLegend: View {
             if showWish {
                 HStack(spacing: 4) {
                     Image(systemName: "heart.fill")
-                        .font(.system(size: 8))
+                        .imageScale(.small)
                         .foregroundStyle(Theme.wish)
                     Text("İstek")
                 }
             }
         }
-        .font(.caption2.weight(.medium))
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Theme.card, in: Capsule())

@@ -64,6 +64,18 @@ final class TripSmokeTests: XCTestCase {
         XCTAssertFalse(create.isEnabled, "Name is required")
         name.tap()
         name.typeText("Ayşe Kaya")
+
+        // The keyboard must not cover the primary button, and scrolling down must dismiss it.
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.waitForExistence(timeout: 3) {
+            XCTAssertLessThanOrEqual(create.frame.maxY, keyboard.frame.minY + 1, "Button hidden behind the keyboard")
+            let avatar = app.buttons["✈️"]
+            XCTAssertLessThanOrEqual(avatar.frame.maxY, create.frame.minY, "Avatar row hidden behind the button")
+            app.staticTexts["Trip'e hoş geldin"].swipeDown()
+            let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: keyboard)
+            XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 3), .completed, "Swiping down didn't dismiss the keyboard")
+        }
+        XCTAssertTrue(create.isEnabled)
         create.tap()
 
         let skipHome = element(app, "welcome.skipHome")

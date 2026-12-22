@@ -15,6 +15,10 @@ struct TripDetailScreen: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showPicker = false
     @State private var isImporting = false
+    /// The hero title has scrolled under the navigation bar: show the title there instead.
+    @State private var heroCollapsed = false
+    @State private var heroTextHeight: CGFloat = 100
+    private static let heroHeight: CGFloat = 340
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
@@ -22,33 +26,30 @@ struct TripDetailScreen: View {
         let place = store.name(of: trip.regionRef)
         let media = trip.mediaList
         let coverID = media.count > 1 ? trip.cover?.id : nil
+        let title = trip.title.isEmpty ? Format.autoTitle(place: place, start: trip.startDate) : trip.title
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                hero(place: place)
-
-                HStack(spacing: 8) {
-                    Chip(text: "\(trip.dayCount) gün", systemImage: "calendar")
-                    Chip(text: "\(media.count) medya", systemImage: "photo.on.rectangle", tint: .secondary)
-                    if trip.source == .autoImport {
-                        Chip(text: "Otomatik bulundu", systemImage: "sparkles", tint: Theme.home)
-                    }
-                }
-                .padding(.horizontal)
+            VStack(alignment: .leading, spacing: 24) {
+                hero(place: place, title: title)
 
                 notesCard
                     .padding(.horizontal)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("Fotoğraflar ve videolar").font(.title3.weight(.bold))
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Fotoğraflar ve videolar").font(.headline)
+                        if !media.isEmpty {
+                            Text(Format.number(media.count))
+                                .font(.number(.subheadline, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
                         Spacer()
                         Button {
                             Task { await openPicker() }
                         } label: {
                             Label("Ekle", systemImage: "plus")
+                                .font(.subheadline.weight(.semibold))
                         }
-                        .buttonStyle(.bordered)
-                        .clipShape(Capsule())
+                        .foregroundStyle(Theme.accentText)
                     }
                     .padding(.horizontal)
 
@@ -63,6 +64,9 @@ struct TripDetailScreen: View {
                             ForEach(media) { item in
                                 MediaThumbnail(media: item, size: 140)
                                     .aspectRatio(1, contentMode: .fit)
+                                    .accessibilityElement()
+                                    .accessibilityLabel(mediaLabel(item))
+                                    .accessibilityAddTraits(.isButton)
                                     .overlay(alignment: .topTrailing) {
                                         if item.id == coverID {
                                             Image(systemName: "star.fill")
@@ -93,8 +97,15 @@ struct TripDetailScreen: View {
             }
             .padding(.bottom, 32)
         }
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            // Collapse just before the top of the hero text reaches the navigation bar (~120 pt from the top).
+            geo.contentOffset.y + geo.contentInsets.top > Self.heroHeight - 20 - heroTextHeight - 130
+        } action: { _, collapsed in
+            withAnimation(.easeOut(duration: 0.2)) { heroCollapsed = collapsed }
+        }
         .background(Theme.background)
         .ignoresSafeArea(edges: .top)
+        .navigationTitle(heroCollapsed ? title : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -129,31 +140,63 @@ struct TripDetailScreen: View {
         }
     }
 
-    private func hero(place: String) -> some View {
+    private func hero(place: String, title: String) -> some View {
         TripCoverView(trip: trip, placeName: place, size: 800)
-            .frame(height: 320)
+            .frame(height: Self.heroHeight)
             .frame(maxWidth: .infinity)
             .clipped()
+            .overlay {
+                // Scrim, not text shadow: keeps white text readable on any photo.
+                LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black.opacity(0.6), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(store.fullName(of: trip.regionRef).uppercased())
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(store.fullName(of: trip.regionRef).trUppercased)
                         .font(.caption.weight(.bold))
                         .tracking(1.2)
-                        .opacity(0.9)
-                    Text(trip.title.isEmpty ? Format.autoTitle(place: place, start: trip.startDate) : trip.title)
-                        .font(.largeTitle.weight(.bold))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
-                    Text(Format.dateRange(trip.startDate, trip.endDate))
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text(title)
+                        .font(.heroTitle)
+                        .lineLimit(3)
+                    Text(heroMeta)
                         .font(.subheadline.weight(.medium))
-                        .opacity(0.9)
+                        .foregroundStyle(.white.opacity(0.9))
                 }
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.35), radius: 6)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroTextHeight = $0 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom))
+                .opacity(heroCollapsed ? 0 : 1)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
+            .overlay(alignment: .topTrailing) {
+                if trip.source == .autoImport {
+                    Label("Otomatik bulundu", systemImage: "sparkles")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.black.opacity(0.35), in: Capsule())
+                        .padding(.top, 110)
+                        .padding(.trailing, 16)
+                }
+            }
+    }
+
+    /// "12–14 Ağustos 2025 · 3 gün · 8 fotoğraf"
+    private var heroMeta: String {
+        var parts = [Format.dateRange(trip.startDate, trip.endDate), "\(trip.dayCount) gün"]
+        let count = trip.media?.count ?? 0
+        if count > 0 { parts.append("\(count) medya") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func mediaLabel(_ item: TripMedia) -> String {
+        let kind = item.kind == .video ? "Video" : "Fotoğraf"
+        let date = item.captureDate.map { Format.day($0) }
+        return [kind, date].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var notesCard: some View {
@@ -161,11 +204,12 @@ struct TripDetailScreen: View {
             Label("Notlar", systemImage: "note.text")
                 .font(.headline)
             if trip.notes.isEmpty {
-                Button("Bu gezi hakkında bir şeyler yaz…") { showEditor = true }
+                Button("Bu geziyi bir cümleyle anlat…") { showEditor = true }
                     .foregroundStyle(.secondary)
             } else {
                 Text(trip.notes)
-                    .font(.body)
+                    .font(.system(.body, design: .serif))
+                    .lineSpacing(4)
                     .textSelection(.enabled)
             }
         }

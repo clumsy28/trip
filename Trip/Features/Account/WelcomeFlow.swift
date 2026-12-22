@@ -20,6 +20,8 @@ struct WelcomeFlow: View {
     @State private var colorIndex = Int.random(in: 0..<Theme.avatarGradients.count)
     @State private var home: RegionRef?
     @State private var showHomePicker = false
+    @State private var actionsHeight: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var nameFocused: Bool
 
     /// Existing users (trips already on the device) don't need the photo scan pitch.
@@ -30,18 +32,16 @@ struct WelcomeFlow: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            Group {
+                .padding(.horizontal, 24)
+            ZStack {
                 switch step {
                 case .name: nameStep
                 case .home: homeStep
                 case .photos: photosStep
                 }
             }
-            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
-                                    removal: .move(edge: .leading).combined(with: .opacity)))
+            .frame(maxHeight: .infinity)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 12)
         .background(Theme.background.ignoresSafeArea())
         .onAppear {
             if home == nil { home = app.homeRegion }
@@ -49,6 +49,39 @@ struct WelcomeFlow: View {
         .sheet(isPresented: $showHomePicker) {
             RegionPickerView(packIDs: MapPackStore.bundledPackIDs, title: "Nerede yaşıyorsun?") { home = $0 }
         }
+    }
+
+    private var stepTransition: AnyTransition {
+        .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                    removal: .move(edge: .leading).combined(with: .opacity))
+    }
+
+    /// One step: scrollable content (scrolling down dismisses the keyboard) with the actions pinned above
+    /// the keyboard / home indicator. Content is vertically centred when it fits.
+    private func stepPage<Content: View, Actions: View>(
+        @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions
+    ) -> some View {
+        let content = content()
+        let actions = actions()
+        return GeometryReader { geo in
+            ScrollView {
+                content
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height - actionsHeight))
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                actions
+                    .padding(.horizontal, 24)
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
+                    .background(Theme.background)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
+            }
+        }
+        .transition(stepTransition)
     }
 
     // MARK: Chrome
@@ -86,15 +119,9 @@ struct WelcomeFlow: View {
 
     private func primaryButton(_ title: String, identifier: String, enabled: Bool = true,
                                action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .disabled(!enabled)
+        Button(title, action: action)
+            .buttonStyle(.primary)
+            .disabled(!enabled)
         .accessibilityIdentifier(identifier)
     }
 
@@ -109,49 +136,56 @@ struct WelcomeFlow: View {
 
     // MARK: Step 1 – name & avatar
 
+    /// Existing users (trips already on the device) are adding a profile, not starting from scratch.
+    private var isReturningUser: Bool { !trips.isEmpty }
+
     private var nameStep: some View {
-        VStack(spacing: 20) {
-            PaintingMapPreview()
-                .frame(minHeight: 60, maxHeight: 190)
-                .layoutPriority(-1)
-
-            VStack(spacing: 8) {
-                Text("Trip'e hoş geldin")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                Text("Gezdiğin yerleri boya, anılarını şehir şehir sakla.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
-
-            VStack(spacing: 14) {
-                HStack(spacing: 14) {
-                    AvatarView(profile: draftProfile, size: 56)
-                        .animation(.snappy, value: draftProfile)
-                    TextField("Adın", text: $name, prompt: Text("Sana nasıl seslenelim?"))
-                        .font(.title3.weight(.semibold))
-                        .textContentType(.givenName)
-                        .submitLabel(.continue)
-                        .focused($nameFocused)
-                        .onSubmit { if !trimmedName.isEmpty { go(to: .home) } }
-                        .accessibilityIdentifier("welcome.name")
+        stepPage {
+            VStack(spacing: 24) {
+                // While typing, the map steps aside so the name card and avatar row stay above the button.
+                if !nameFocused {
+                    PaintingMapPreview()
+                        .frame(height: 170)
+                        .padding(.horizontal, 8)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        avatarChoice(nil)
-                        ForEach(UserProfile.emojiChoices, id: \.self) { avatarChoice($0) }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(isReturningUser ? "Profilini oluştur" : "Trip'e hoş geldin")
+                        .font(.heroTitle)
+                    Text(isReturningUser ? "Gezilerin ve haritan yerinde. Sana nasıl seslenelim?"
+                                         : "Gezdiğin yerleri boya, anılarını şehir şehir sakla.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(spacing: 16) {
+                    HStack(spacing: 14) {
+                        AvatarView(profile: draftProfile, size: 56)
+                            .animation(.snappy, value: draftProfile)
+                        TextField("Adın", text: $name, prompt: Text("Adın"))
+                            .font(.title3.weight(.semibold))
+                            .textContentType(.givenName)
+                            .submitLabel(.continue)
+                            .focused($nameFocused)
+                            .onSubmit { if !trimmedName.isEmpty { go(to: .home) } }
+                            .accessibilityIdentifier("welcome.name")
                     }
-                    .padding(.vertical, 2)
+                    HStack(spacing: 0) {
+                        avatarChoice(nil).frame(maxWidth: .infinity)
+                        ForEach(Self.welcomeEmojis, id: \.self) { avatarChoice($0).frame(maxWidth: .infinity) }
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
-                .scrollClipDisabled()
+                .padding(16)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
-            .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-
-            Spacer(minLength: 0)
-
+            .animation(.snappy(duration: 0.3), value: nameFocused)
+        } actions: {
             VStack(spacing: 10) {
-                primaryButton("Hesabımı oluştur", identifier: "welcome.continue", enabled: !trimmedName.isEmpty) {
+                primaryButton(isReturningUser ? "Devam" : "Hesabımı oluştur", identifier: "welcome.continue",
+                              enabled: !trimmedName.isEmpty) {
                     go(to: .home)
                 }
                 Label("Şifre yok, e-posta yok. Hesabın bu cihazda tutulur.", systemImage: "lock.fill")
@@ -160,6 +194,9 @@ struct WelcomeFlow: View {
             }
         }
     }
+
+    /// A short pick here; the full set lives on the profile page.
+    private static let welcomeEmojis = Array(UserProfile.emojiChoices.prefix(5))
 
     private func avatarChoice(_ value: String?) -> some View {
         let selected = emoji == value
@@ -184,6 +221,7 @@ struct WelcomeFlow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(value ?? "Baş harfler")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     // MARK: Step 2 – home town
@@ -191,36 +229,40 @@ struct WelcomeFlow: View {
     private static let quickHomes = ["TR-34", "TR-06", "TR-35", "TR-16", "TR-07", "TR-01"]
 
     private var homeStep: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Nerede yaşıyorsun?")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                Text("Memleketin haritada mavi görünür; orada çektiğin fotoğraflar gezi sayılmaz.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.top, 24)
-
-            let quick = Self.quickHomes.map { RegionRef(packID: "turkey", regionID: $0) }
-            let options = home.map { quick.contains($0) ? quick : [$0] + quick.dropLast() } ?? quick
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(options, id: \.self) { ref in
-                    homeChip(ref)
+        let quick = Self.quickHomes.map { RegionRef(packID: "turkey", regionID: $0) }
+        let options = home.map { quick.contains($0) ? quick : [$0] + quick.dropLast() } ?? quick
+        return stepPage {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Nerede yaşıyorsun?")
+                        .font(.heroTitle)
+                    Text("Memleketin haritada mavi görünür; orada çektiğin fotoğraflar gezi sayılmaz.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
-            }
-            Button {
-                showHomePicker = true
-            } label: {
-                Label("Başka bir il veya ülke seç", systemImage: "magnifyingglass")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .accessibilityIdentifier("welcome.searchHome")
 
-            Spacer(minLength: 0)
-
+                // Plain Grid (not lazy) so the chips slide in with the rest of the page; one column for large text.
+                let perRow = dynamicTypeSize.isAccessibilitySize ? 1 : 2
+                Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+                    ForEach(0..<(options.count / perRow), id: \.self) { row in
+                        GridRow {
+                            ForEach(0..<perRow, id: \.self) { col in homeChip(options[row * perRow + col]) }
+                        }
+                    }
+                }
+                Button {
+                    showHomePicker = true
+                } label: {
+                    Label("Başka bir il veya ülke seç", systemImage: "magnifyingglass")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.accentText)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .accessibilityIdentifier("welcome.searchHome")
+            }
+        } actions: {
             VStack(spacing: 4) {
                 primaryButton("Devam", identifier: "welcome.homeContinue", enabled: home != nil) { advanceFromHome() }
                 secondaryButton("Şimdilik geç", identifier: "welcome.skipHome") {
@@ -239,13 +281,14 @@ struct WelcomeFlow: View {
             HStack {
                 Text(store.name(of: ref))
                     .font(.body.weight(.semibold))
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
                 Spacer(minLength: 4)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? Theme.home : Color.secondary.opacity(0.5))
+                    .foregroundStyle(selected ? Theme.home : Color.secondary)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 14)
+            .padding(16)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -253,6 +296,7 @@ struct WelcomeFlow: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: selected)
     }
 
@@ -263,21 +307,23 @@ struct WelcomeFlow: View {
     // MARK: Step 3 – photos
 
     private var photosStep: some View {
-        VStack(spacing: 22) {
-            Spacer(minLength: 0)
-            Image(systemName: "sparkles.rectangle.stack.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(Theme.accent)
-                .symbolEffect(.pulse)
-            VStack(spacing: 10) {
-                Text("Gezilerini fotoğraflarından bulalım mı?")
-                    .font(.system(.title, design: .rounded, weight: .bold))
-                Text("Fotoğraflarının konum ve tarihinden hangi şehirde ne zaman olduğunu çıkarırız. Tarama telefonunda yapılır, hiçbir şey dışarı gönderilmez.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+        stepPage {
+            VStack(alignment: .leading, spacing: 22) {
+                Image(systemName: "sparkles.rectangle.stack.fill")
+                    .font(.system(size: 56))
+                    .foregroundStyle(Theme.accent)
+                    .symbolEffect(.bounce, options: .nonRepeating)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Gezilerini fotoğraflarından bulalım mı?")
+                        .font(.heroTitle)
+                    Text("Fotoğraflarının konum ve tarihinden hangi şehirde ne zaman olduğunu çıkarırız. Tarama telefonunda yapılır, hiçbir şey dışarı gönderilmez.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
-            .multilineTextAlignment(.center)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } actions: {
             VStack(spacing: 4) {
                 primaryButton("Fotoğraflarımı tara", identifier: "welcome.scan") { finish(scanPhotos: true) }
                 secondaryButton("Kendim eklerim", identifier: "welcome.manual") { finish(scanPhotos: false) }
@@ -309,23 +355,24 @@ struct WelcomeFlow: View {
     }
 }
 
-/// A small Türkiye map whose provinces get painted one after another, on a loop.
+/// A small Türkiye map whose provinces get painted one after another, then stay painted.
 struct PaintingMapPreview: View {
     @Environment(MapPackStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.now
+    @State private var finished = false
 
     private static let sequence = ["TR-34", "TR-35", "TR-07", "TR-06", "TR-50", "TR-61", "TR-48", "TR-16",
                                    "TR-27", "TR-47", "TR-53", "TR-17", "TR-01", "TR-42", "TR-25", "TR-65"]
-    private static let step = 0.32
-    private static let cycle = 0.4 + Double(sequence.count) * step + 2.2
+    private static let step = 0.22
+    private static let fade = 0.35
+    private static let duration = 0.3 + Double(sequence.count) * step + fade
 
     var body: some View {
         let map = store.renderable("turkey")
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: finished || reduceMotion)) { timeline in
             Canvas { ctx, size in
-                let t = reduceMotion ? Self.cycle - 1 : timeline.date.timeIntervalSince(start)
-                    .truncatingRemainder(dividingBy: Self.cycle)
+                let t = (finished || reduceMotion) ? Self.duration : timeline.date.timeIntervalSince(start)
                 let aspect = CGFloat(map.projected.aspectRatio)
                 let base = min(size.width / aspect, size.height)
                 ctx.translateBy(x: (size.width - aspect * base) / 2, y: (size.height - base) / 2)
@@ -333,12 +380,11 @@ struct PaintingMapPreview: View {
                 for path in map.paths {
                     ctx.fill(path, with: .color(Theme.land), style: FillStyle(eoFill: true))
                 }
-                let fadeOut = min(1, max(0, (Self.cycle - t) / 0.6))
                 for (k, id) in Self.sequence.enumerated() {
-                    let appear = 0.4 + Double(k) * Self.step
+                    let appear = 0.3 + Double(k) * Self.step
                     guard t > appear, let i = map.indexByID[id] else { continue }
                     var layer = ctx
-                    layer.opacity = min(1, (t - appear) / 0.35) * fadeOut
+                    layer.opacity = min(1, (t - appear) / Self.fade)
                     let color = id == "TR-34" ? Theme.home : Theme.visitRamp[k % Theme.visitRamp.count]
                     layer.fill(map.paths[i], with: .color(color), style: FillStyle(eoFill: true))
                 }
@@ -346,6 +392,10 @@ struct PaintingMapPreview: View {
                     ctx.stroke(path, with: .color(Theme.background), lineWidth: 0.8 / base)
                 }
             }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(Self.duration + 0.1))
+            finished = true
         }
         .accessibilityHidden(true)
     }

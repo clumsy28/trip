@@ -10,6 +10,7 @@
 		014E031CC1A97FAB21045236 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AC4F4CF7F2BE8DF6753B0FF /* Models.swift */; };
 		0831CE188272530EBD266F01 /* ProfileScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6169B225A9B60A69924C348A /* ProfileScreen.swift */; };
 		1316C8EA044A38BE673DE42F /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D56606244312CF58B3CA232 /* MapScreen.swift */; };
+		165081F4445B320D10C1FE98 /* AuditWalkthrough.swift in Sources */ = {isa = PBXBuildFile; fileRef = D99F800DC2FF65A273694193 /* AuditWalkthrough.swift */; };
 		1A868CC9CABD84C0F7C221DF /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58C018615BDDC9A84717C414 /* AppState.swift */; };
 		1CB2E67EB7BFD8C17CCF2C3B /* MapCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B10691082041E008C2B947 /* MapCanvasView.swift */; };
 		1EBB06913E05396AD9357224 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = B01CB115B40B0768CA1E329B /* Components.swift */; };
@@ -79,6 +80,7 @@
 		B3B7AAD7B306D0F7A52A1664 /* TripMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripMain.swift; sourceTree = "<group>"; };
 		CF0866096E8D07572AFEF5A2 /* TripSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSmokeTests.swift; sourceTree = "<group>"; };
 		D1B10691082041E008C2B947 /* MapCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapCanvasView.swift; sourceTree = "<group>"; };
+		D99F800DC2FF65A273694193 /* AuditWalkthrough.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditWalkthrough.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -96,6 +98,7 @@
 		0500DD2D34AFE312A5DFB1E6 /* TripUITests */ = {
 			isa = PBXGroup;
 			children = (
+				D99F800DC2FF65A273694193 /* AuditWalkthrough.swift */,
 				CF0866096E8D07572AFEF5A2 /* TripSmokeTests.swift */,
 			);
 			path = TripUITests;
@@ -368,6 +371,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				165081F4445B320D10C1FE98 /* AuditWalkthrough.swift in Sources */,
 				A43F18701CB4BE2A36A96740 /* TripSmokeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -78,7 +78,7 @@ struct RegionSheet: View {
                         Label(isWished ? "İstek listemden çıkar" : "İstek listeme ekle",
                               systemImage: isWished ? "heart.slash" : "heart")
                     }
-                    .tint(Theme.wish)
+                    .tint(Theme.wishText)
                     .accessibilityIdentifier("region.wish")
                     if mark == nil {
                         Button {
@@ -98,7 +98,7 @@ struct RegionSheet: View {
                     }
                 }
             }
-            .navigationTitle(region?.name ?? ref.regionID)
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .sensoryFeedback(.success, trigger: wishFeedback) { _, new in new == true }
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
@@ -116,18 +116,19 @@ struct RegionSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(region?.name ?? ref.regionID)
-                .font(.largeTitle.weight(.bold))
+                .font(.heroTitle)
+                .accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
-                if let region { Chip(text: region.group, systemImage: "mappin.and.ellipse", tint: .secondary) }
+                if let region { Chip(text: region.group, systemImage: "mappin.and.ellipse", style: .neutral) }
                 if isHome {
-                    Chip(text: "Memleketin", systemImage: "house.fill", tint: Theme.home)
+                    Chip(text: "Memleketin", systemImage: "house.fill", style: .home)
                 } else if isVisited {
                     Chip(text: isWished ? "Hayalin gerçekleşti" : "Gidildi",
                          systemImage: isWished ? "sparkles" : "checkmark.seal.fill")
                 } else if isWished {
-                    Chip(text: "İstek listende", systemImage: "heart.fill", tint: Theme.wish)
+                    Chip(text: "İstek listende", systemImage: "heart.fill", style: .wish)
                 } else {
-                    Chip(text: "Henüz gidilmedi", systemImage: "circle.dashed", tint: .secondary)
+                    Chip(text: "Henüz gidilmedi", systemImage: "circle.dashed", style: .neutral)
                 }
             }
         }
@@ -172,38 +173,34 @@ struct TripRow: View {
 
     @Environment(MapPackStore.self) private var store
 
+    /// "Muğla · 20–23 Haz 2025 · 12 fotoğraf" – place only when the title doesn't already say it.
+    private func subtitle(place: String) -> String {
+        var parts: [String] = []
+        let shownTitle = trip.title.isEmpty ? Format.autoTitle(place: place, start: trip.startDate) : trip.title
+        if showPlace && !shownTitle.localizedCaseInsensitiveContains(place) { parts.append(place) }
+        parts.append(Format.dateRange(trip.startDate, trip.endDate, short: true))
+        let count = trip.media?.count ?? 0
+        if count > 0 { parts.append("\(count) medya") }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         let place = store.name(of: trip.regionRef)
         HStack(spacing: 12) {
-            TripCoverView(trip: trip, placeName: place, size: 64)
-                .frame(width: 58, height: 58)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
+            TripCoverView(trip: trip, placeName: place, size: 72)
+                .frame(width: 64, height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 4) {
                 Text(trip.title.isEmpty ? Format.autoTitle(place: place, start: trip.startDate) : trip.title)
-                    .font(.headline)
-                    .lineLimit(1)
-                Text(showPlace ? "\(place) · \(Format.dateRange(trip.startDate, trip.endDate, short: true))"
-                     : Format.dateRange(trip.startDate, trip.endDate))
+                    .font(.rowTitle)
+                    .lineLimit(2)
+                Text(subtitle(place: place))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                HStack(spacing: 8) {
-                    let count = trip.media?.count ?? 0
-                    if count > 0 {
-                        Label("\(count)", systemImage: "photo.on.rectangle")
-                    }
-                    if !trip.notes.isEmpty {
-                        Label("Not", systemImage: "note.text")
-                    }
-                    if trip.source == .autoImport {
-                        Label("Otomatik", systemImage: "sparkles")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .labelStyle(.titleAndIcon)
+                    .lineLimit(2)
             }
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -9,6 +9,7 @@ struct StatsScreen: View {
     @Query private var wishes: [WishlistItem]
     @Query(sort: \Trip.startDate) private var trips: [Trip]
     @State private var byArea = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         @Bindable var app = app
@@ -24,7 +25,7 @@ struct StatsScreen: View {
 
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 20) {
                     Picker("Harita", selection: $app.selectedPackID.animation()) {
                         ForEach(store.packs) { Text($0.name).tag($0.id) }
                     }
@@ -36,6 +37,8 @@ struct StatsScreen: View {
                     if stats.totalTrips > 0 {
                         highlights(stats)
                         TripCalendarCard(stats: stats, trips: trips)
+                            // 14 columns can't grow with accessibility text sizes; cap the card's type size.
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     } else {
                         if !wishes.isEmpty { wishTile.frame(maxWidth: .infinity) }
                         ContentUnavailableView("Grafikler seni bekliyor",
@@ -53,50 +56,56 @@ struct StatsScreen: View {
 
     // MARK: Cards
 
+    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 34
+
     private func heroCard(pack: MapPack, progress: PackProgress) -> some View {
         let fraction = byArea ? progress.areaFraction : progress.fraction
-        return VStack(spacing: 16) {
-            HStack(spacing: 20) {
-                ZStack {
-                    ProgressRing(fraction: fraction, lineWidth: 16)
-                    VStack(spacing: 0) {
-                        Text(Format.percent(fraction))
-                            .font(.system(size: 30, weight: .bold, design: .rounded))
-                            .contentTransition(.numericText())
-                        Text(byArea ? "alan" : pack.unitName)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 130, height: 130)
-                .accessibilityElement(children: .combine)
+        let remaining = progress.total - progress.visited
+        // Ring beside the text normally; stacked for accessibility text sizes so nothing pushes past the screen.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 20))
+        return layout {
+            ZStack {
+                ProgressRing(fraction: fraction, lineWidth: 14)
+                PercentText(fraction: fraction, size: heroSize)
+            }
+            .frame(width: 128, height: 128)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(pack.name): \(Format.percent(fraction)) \(byArea ? "yüzölçümü" : "")")
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(pack.name)
-                        .font(.title2.weight(.bold))
-                    if byArea {
-                        Text("\(Format.number(Int(progress.visitedAreaKm2))) km² / \(Format.number(Int(progress.totalAreaKm2))) km²")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("\(progress.total) \(pack.unitName)den \(progress.visited) \(pack.unitName) gezildi")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    let remaining = progress.total - progress.visited
-                    if remaining > 0 && !byArea {
-                        Text("Keşfedilecek \(remaining) \(pack.unitName) daha var ✨")
-                            .font(.footnote)
-                            .foregroundStyle(.tertiary)
-                    }
+            VStack(alignment: .leading, spacing: 4) {
+                if byArea {
+                    Text("\(Format.area(progress.visitedAreaKm2)) gezdin")
+                        .font(.title3.weight(.semibold))
+                    Text("Toplam \(Format.area(progress.totalAreaKm2))")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("\(progress.visited) \(pack.unitName) gezdin")
+                        .font(.title3.weight(.semibold))
+                    Text(remaining > 0 ? "\(remaining) \(pack.unitName) daha seni bekliyor" : "Hepsini gezdin!")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
+                Menu {
+                    Picker("Ölçü", selection: $byArea.animation(.snappy)) {
+                        Text("\(pack.unitName.capitalized(with: Format.locale)) sayısına göre").tag(false)
+                        Text("Yüzölçümüne göre").tag(true)
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(byArea ? "Yüzölçümüne göre" : "\(pack.unitName.capitalized(with: Format.locale)) sayısına göre")
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    }
+                    .lineLimit(2)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accentText)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("stats.measure")
             }
-            Picker("Ölçü", selection: $byArea.animation(.snappy)) {
-                Text("\(pack.unitName.capitalized(with: Format.locale)) sayısı").tag(false)
-                Text("Yüzölçümü").tag(true)
-            }
-            .pickerStyle(.segmented)
+            Spacer(minLength: 0)
         }
         .card()
     }
@@ -104,26 +113,24 @@ struct StatsScreen: View {
     /// One row per region/continent: name and count on top, a progress bar below. Plain stacks instead of a
     /// chart so labels can never collide with the bars, whatever the text size.
     private func groupCard(pack: MapPack, progress: PackProgress) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(pack.groupTitle == "Kıta" ? "Kıtalara göre" : "Bölgelere göre")
-                .font(.headline)
+        let isWorld = pack.groupTitle == "Kıta"
+        let top = progress.groups.filter { $0.visited > 0 }.max { $0.fraction < $1.fraction }
+        return VStack(alignment: .leading, spacing: 14) {
+            CardHeader(eyebrow: isWorld ? "Kıtalara göre" : "Bölgelere göre",
+                       title: top.map { "En çok \(Format.accusative($0.name)) gezdin" })
             ForEach(progress.groups) { group in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(group.name)
                             .font(.subheadline.weight(.medium))
+                            .foregroundStyle(group.visited > 0 ? .primary : .secondary)
                         Spacer()
                         Text("\(group.visited)/\(group.total)")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.number(.subheadline, weight: .semibold))
                             .foregroundStyle(group.visited > 0 ? .primary : .secondary)
                             .monospacedDigit()
-                        Text(Format.percent(group.fraction))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .frame(minWidth: 34, alignment: .trailing)
                     }
-                    ProgressBar(fraction: group.fraction, height: 8)
+                    ProgressBar(fraction: group.fraction, height: 6)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(group.name): \(group.total) \(pack.unitName)den \(group.visited)")
@@ -133,36 +140,87 @@ struct StatsScreen: View {
     }
 
     private func highlights(_ stats: TripStats) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            StatTile(systemImage: "suitcase.fill", value: Format.number(stats.totalTrips), label: "Gezi")
-            StatTile(systemImage: "sun.max.fill", value: Format.number(stats.totalDays), label: "Yolda geçen gün",
-                     tint: .orange)
-            StatTile(systemImage: "mappin.and.ellipse", value: Format.number(stats.distinctRegions), label: "Farklı yer",
-                     tint: Theme.home)
-            StatTile(systemImage: "photo.stack.fill", value: Format.number(stats.totalMedia), label: "Fotoğraf ve video",
-                     tint: .purple)
-            if let most = stats.mostVisited {
-                StatTile(systemImage: "heart.fill", value: most.name, label: "En çok gidilen · \(most.trips) gezi",
-                         tint: .pink)
-            }
-            if let longest = stats.longestTrip {
-                let days = TripStats.days(of: longest, calendar: .current).count
-                StatTile(systemImage: "hourglass", value: longest.regionName, label: "En uzun gezi · \(days) gün",
-                         tint: .teal)
-            }
-            if let latest = stats.latestNewRegion {
-                StatTile(systemImage: "sparkles", value: latest.regionName,
-                         label: "Son keşif · \(Format.monthYear(latest.start))", tint: .yellow)
-            }
-            if !wishes.isEmpty { wishTile }
+        let perRow = dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        // Flexible grid columns always split the available width (a plain Grid sizes columns to the longest label).
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: perRow),
+                         spacing: 12) {
+            ForEach(Array(highlightTiles(stats).enumerated()), id: \.offset) { $0.element }
         }
     }
 
-    private var wishTile: some View {
+    private func highlightTiles(_ stats: TripStats) -> [StatTile] {
+        typealias T = Theme.IconTint
+        var tiles = [
+            StatTile(systemImage: "suitcase.fill", value: Format.number(stats.totalTrips), label: "Gezi", tint: T.coral),
+            StatTile(systemImage: "sun.max.fill", value: Format.number(stats.totalDays), label: "Yolda geçen gün", tint: T.apricot),
+            StatTile(systemImage: "mappin.and.ellipse", value: Format.number(stats.distinctRegions), label: "Farklı yer", tint: T.sky),
+            StatTile(systemImage: "photo.stack.fill", value: Format.number(stats.totalMedia), label: "Fotoğraf ve video", tint: T.sage),
+        ]
+        if let most = stats.mostVisited {
+            tiles.append(StatTile(systemImage: "star.fill", value: most.name, label: "En çok gidilen · \(most.trips) gezi",
+                                  tint: T.rose, valueIsPlace: true))
+        }
+        if let longest = stats.longestTrip {
+            let days = TripStats.days(of: longest, calendar: .current).count
+            tiles.append(StatTile(systemImage: "hourglass", value: longest.regionName, label: "En uzun gezi · \(days) gün",
+                                  tint: T.apricot, valueIsPlace: true))
+        }
+        if let latest = stats.latestNewRegion {
+            tiles.append(StatTile(systemImage: "sparkles", value: latest.regionName,
+                                  label: "Son keşif · \(Format.monthYear(latest.start))", tint: T.coral, valueIsPlace: true))
+        }
+        if !wishes.isEmpty { tiles.append(wishTile) }
+        return tiles
+    }
+
+    private var wishTile: StatTile {
         let visitedKeys = Set(marks.map(\.regionKey))
         let fulfilled = wishes.filter { visitedKeys.contains($0.regionKey) }.count
         return StatTile(systemImage: "heart.circle.fill", value: "\(fulfilled)/\(wishes.count)",
-                        label: "İstek listesinden gerçekleşen", tint: Theme.wish)
+                        label: "İstek listesinden gerçekleşen", tint: Theme.wishIcon)
+    }
+}
+
+/// "%19" with the sign drawn smaller, Turkish style (sign first).
+struct PercentText: View {
+    let fraction: Double
+    var size: CGFloat = 34
+
+    var body: some View {
+        let digits = String(Format.percent(fraction).dropFirst())
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text("%")
+                .font(.system(size: size * 0.55, weight: .bold, design: .rounded))
+                .foregroundStyle(.secondary)
+            Text(digits)
+                .font(.system(size: size, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText(value: fraction))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .padding(.horizontal, 14)
+    }
+}
+
+/// Card heading: a small uppercase eyebrow and, when there is something to say, a one-line summary.
+struct CardHeader: View {
+    let eyebrow: String
+    var title: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(eyebrow.trUppercased)
+                .font(.footnote.weight(.semibold))
+                .tracking(0.6)
+                .foregroundStyle(.secondary)
+            if let title {
+                Text(title)
+                    .font(.headline)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -183,6 +241,8 @@ struct TripCalendarCard: View {
 
     private let calendar = Calendar.current
     private static let maxYears = 5
+    @ScaledMetric(relativeTo: .caption) private var yearWidth: CGFloat = 34
+    @ScaledMetric(relativeTo: .caption) private var countWidth: CGFloat = 20
     private static let monthInitials: [String] = {
         var cal = Calendar(identifier: .gregorian)
         cal.locale = Format.locale
@@ -204,41 +264,45 @@ struct TripCalendarCard: View {
         let years = showAllYears ? allYears : Array(allYears.prefix(Self.maxYears))
 
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Gezi takvimi")
-                    .font(.headline)
+            HStack(alignment: .lastTextBaseline) {
+                CardHeader(eyebrow: "Gezi takvimi", title: busiestMonthTitle)
                 Spacer()
                 legend
             }
 
-            Grid(horizontalSpacing: 4, verticalSpacing: 6) {
-                GridRow {
-                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+            // Rows of fixed-width year / count columns around 12 flexible cells: always exactly as wide as the card.
+            VStack(spacing: 6) {
+                HStack(spacing: 4) {
+                    Color.clear.frame(width: yearWidth, height: 1)
                     ForEach(0..<12, id: \.self) { m in
                         Text(Self.monthInitials[m])
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
                     }
-                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    Color.clear.frame(width: countWidth, height: 1)
                 }
+                .accessibilityHidden(true)
                 ForEach(years, id: \.self) { year in
                     let row = byYear[year]
-                    GridRow {
+                    HStack(spacing: 4) {
                         Text(String(year))
-                            .font(.caption.weight(.semibold))
+                            .font(.number(.caption, weight: .semibold))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .foregroundStyle(row == nil ? .tertiary : .primary)
-                            .gridColumnAlignment(.leading)
+                            .frame(width: yearWidth, alignment: .leading)
                         ForEach(0..<12, id: \.self) { m in
                             cell(Month(year: year, month: m + 1), count: row?.months[m] ?? 0, now: now)
                         }
                         Text(row.map { "\($0.trips)" } ?? "–")
                             .font(.caption.weight(.semibold))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .foregroundStyle(row == nil ? .tertiary : .secondary)
-                            .frame(minWidth: 18, alignment: .trailing)
-                            .gridColumnAlignment(.trailing)
+                            .frame(width: countWidth, alignment: .trailing)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(accessibilityLabel(year: year, row: row))
@@ -307,15 +371,17 @@ struct TripCalendarCard: View {
             }
             .transition(.opacity)
         } else {
-            let busiest = busiestMonth
-            Text(busiest.map { "Toplam \(stats.totalDays) gün yoldaydın · En hareketli ay: \(Self.monthNames[$0])" }
-                 ?? "Toplam \(stats.totalDays) gün yoldaydın.")
+            Text("Toplam \(stats.totalDays) gün yoldaydın. Bir aya dokun, nereye gittiğini gör.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
     }
 
     /// Month (0-based) with the most trips across all years, if any month stands out.
+    private var busiestMonthTitle: String? {
+        busiestMonth.map { "En hareketli ay: \(Self.monthNames[$0])" }
+    }
+
     private var busiestMonth: Int? {
         var totals = Array(repeating: 0, count: 12)
         for year in stats.perYear { for m in 0..<12 { totals[m] += year.months[m] } }

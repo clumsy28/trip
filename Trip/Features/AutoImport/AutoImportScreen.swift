@@ -176,17 +176,14 @@ struct AutoImportScreen: View {
                        : "Memleketin (\(store.name(of: app.homeRegion))) gezi olarak önerilmez.")
             }
             .padding()
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             Spacer()
             Button {
                 Task { await model.start(store: store, app: app, context: context) }
             } label: {
                 Text("Galerimi tara")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.primary)
             .accessibilityIdentifier("autoImport.start")
         }
         .padding(24)
@@ -208,7 +205,8 @@ struct AutoImportScreen: View {
             Button("Ayarları aç") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.primary)
+            .fixedSize()
         }
     }
 
@@ -269,11 +267,8 @@ struct AutoImportScreen: View {
                     model.apply(store: store, app: app, context: context)
                 } label: {
                     Text("Seçilenleri ekle (\(model.selected.count))")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primary)
                 .disabled(model.selected.isEmpty)
                 .padding()
                 .background(.bar)
@@ -300,11 +295,8 @@ struct AutoImportScreen: View {
                 dismiss()
             } label: {
                 Text("Haritada gör")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.primary)
         }
         .padding(24)
     }
@@ -352,7 +344,7 @@ private struct SuggestionRow: View {
                     Chip(text: "Yeni gezi · \(suggestion.sampleIDs.count) medya", systemImage: "plus")
                 case .addToExisting:
                     Chip(text: "Mevcut geziye \(suggestion.sampleIDs.count) medya ekle", systemImage: "arrow.down.circle",
-                         tint: Theme.home)
+                         style: .home)
                 }
             }
             .padding(.vertical, 4)

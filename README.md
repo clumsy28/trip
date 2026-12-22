@@ -3,24 +3,28 @@
 Gezdiğin yerleri haritada boyayan, her şehre tarihli geziler, fotoğraflar, videolar ve notlar iliştirebildiğin bir iOS uygulaması. SwiftUI + SwiftData, tamamen cihaz üzerinde çalışır.
 
 <p>
+  <img src="docs/screenshots/welcome.png" width="200" alt="Hoş geldin ekranı">
   <img src="docs/screenshots/map.png" width="200" alt="Türkiye haritası">
-  <img src="docs/screenshots/region.png" width="200" alt="İl sayfası">
-  <img src="docs/screenshots/stats.png" width="200" alt="İstatistikler">
-  <img src="docs/screenshots/world.png" width="200" alt="Dünya haritası">
+  <img src="docs/screenshots/trip.png" width="200" alt="Gezi detayı">
+  <img src="docs/screenshots/trips.png" width="200" alt="Geziler">
 </p>
 <p>
-  <img src="docs/screenshots/autoimport.png" width="200" alt="Fotoğraflardan gezi bulma">
-  <img src="docs/screenshots/trip.png" width="200" alt="Gezi detayı">
+  <img src="docs/screenshots/wishlist.png" width="200" alt="İstek listesi">
+  <img src="docs/screenshots/stats.png" width="200" alt="İstatistikler">
+  <img src="docs/screenshots/calendar.png" width="200" alt="Gezi takvimi">
   <img src="docs/screenshots/dark.png" width="200" alt="Karanlık mod">
 </p>
 
-## Özellikler (MVP)
+## Özellikler
 
+- **Saniyeler içinde hesap:** Ad ve avatar seç, memleketini işaretle, istersen fotoğraflarını tarat. Şifre ve e-posta yok; hesap cihazda tutulur.
 - **Harita seç:** Türkiye (81 il) veya Dünya (BM'nin 195 ülkesi). Gezdikçe harita boyanır; renk koyuluğu gezi sayısını gösterir (1 / 2 / 3+), memleketin mavi görünür. Türkiye'de bir il gezince dünya haritasında Türkiye de boyanır.
 - **İşaretle ve gezi aç:** Bir ile/ülkeye dokun (ya da ara), "gittim" diye işaretle, aynı yere farklı tarihlerde istediğin kadar gezi ekle.
 - **Fotoğraf, video, not:** Galeriden medya ekle, notlar yaz, kapak fotoğrafı seç. Önce fotoğraf seçersen yer ve tarihler fotoğraflardan otomatik dolar.
-- **İlerleme ve grafikler:** İl/ülke sayısına veya yüzölçümüne göre yüzde, 7 coğrafi bölge / kıta bazında çubuklar, yıllara göre geziler, öne çıkanlar (en çok gidilen, en uzun gezi, son keşif…).
+- **İstek listesi:** Gitmek istediğin yerler haritada çizgili görünür; gidince "hayalin gerçekleşti" olur.
+- **İlerleme ve grafikler:** İl/ülke sayısına veya yüzölçümüne göre yüzde, 7 coğrafi bölge / kıta bazında ilerleme, yıl × ay gezi takvimi, öne çıkanlar (en çok gidilen, en uzun gezi, son keşif…).
 - **Fotoğraflardan otomatik gezi bulma:** Galerideki konum + tarih bilgisinden gezileri çıkarır, sen onaylarsın.
+- **Erişilebilirlik:** Karanlık mod, büyük yazı boyutları, Hareketi Azalt ve Kontrastı Artır desteği; VoiceOver etiketleri.
 
 ## Otomatik gezi bulma nasıl çalışır?
 
@@ -85,7 +89,17 @@ xcrun simctl privacy booted grant photos com.clumsy28.trip
 
 ### Debug başlatma argümanları
 
-`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri), `-initialTab map|trips|stats|settings`, `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`.
+`-seedDemoData` (örnek geziler), `-uiTesting` (bellek içi veri, hazır test profili), `-showWelcome` (hesap oluşturma akışı), `-initialTab map|trips|stats|settings`, `-tripsMode wishlist`, `-initialPack turkey|world`, `-openRegion turkey:TR-35`, `-openTrip`, `-autoImport`, `-mapZoom 3`.
+
+### Ekran ekran gezinti (UX denetimi)
+
+`TripUITests/AuditWalkthrough.swift` uygulamayı gerçek dokunuş ve yazmayla baştan sona gezer, her durumun ekran görüntüsünü alır ve her ekranda Apple'ın erişilebilirlik denetimini çalıştırır. Normal test koşusunda atlanır:
+
+```bash
+TEST_RUNNER_TRIP_AUDIT=1 xcodebuild test -project Trip.xcodeproj -scheme Trip \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:TripUITests/AuditWalkthrough
+# Büyük yazı için: TEST_RUNNER_TRIP_AUDIT_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
+```
 
 ### Harita verisini yeniden üretmek
 

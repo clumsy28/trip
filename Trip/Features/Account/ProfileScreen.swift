@@ -22,7 +22,7 @@ struct ProfileScreen: View {
                 VStack(spacing: 10) {
                     AvatarView(profile: profile, size: 104)
                     Text(profile?.name ?? "")
-                        .font(.title2.weight(.bold))
+                        .font(.placeTitle)
                     if let created = profile?.createdAt {
                         Text("Katılım: \(Format.monthYear(created))")
                             .font(.subheadline)
@@ -75,7 +75,7 @@ struct ProfileScreen: View {
                     Label {
                         Text(profile?.photoFile == nil ? "Fotoğraf seç" : "Fotoğrafı değiştir")
                     } icon: {
-                        SettingsIcon(systemImage: "photo.fill", tint: .blue)
+                        SettingsIcon(systemImage: "photo.fill", tint: Theme.IconTint.sage)
                     }
                 }
                 if profile?.photoFile != nil {
@@ -97,7 +97,7 @@ struct ProfileScreen: View {
                     Label {
                         Text("Çıkış yap")
                     } icon: {
-                        SettingsIcon(systemImage: "rectangle.portrait.and.arrow.right", tint: .red)
+                        SettingsIcon(systemImage: "rectangle.portrait.and.arrow.right", tint: Theme.IconTint.rose)
                     }
                 }
                 .accessibilityIdentifier("profile.signOut")
@@ -106,6 +106,8 @@ struct ProfileScreen: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.immediately)
+        .swipeDownDismissesKeyboard()
         .background(Theme.background)
         .navigationTitle("Profil")
         .navigationBarTitleDisplayMode(.inline)
@@ -150,13 +152,14 @@ struct ProfileScreen: View {
     private func stat(_ value: Int, _ label: String) -> some View {
         VStack(spacing: 2) {
             Text(Format.number(value))
-                .font(.title3.weight(.bold))
+                .font(.number(.title2))
                 .monospacedDigit()
             Text(label)
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
         .accessibilityElement(children: .combine)
     }
 

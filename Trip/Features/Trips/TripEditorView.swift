@@ -32,6 +32,7 @@ struct TripEditorView: View {
     @State private var isImporting = false
     @State private var inferredHint: String?
     @State private var accessDenied = false
+    @State private var confirmDiscard = false
 
     init(mode: Mode, onSaved: ((Trip) -> Void)? = nil) {
         self.mode = mode
@@ -56,6 +57,17 @@ struct TripEditorView: View {
 
     private var placeName: String? { region.map { store.name(of: $0) } }
 
+    /// Anything the user would lose by closing the sheet now.
+    private var hasChanges: Bool {
+        switch mode {
+        case .create(let initialRegion):
+            return !title.isEmpty || !notes.isEmpty || !pending.isEmpty || region != initialRegion || datesEdited
+        case .edit(let trip):
+            return title != trip.title || notes != trip.notes || !pending.isEmpty || region != trip.regionRef
+                || start != trip.startDate || end != trip.endDate
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -63,9 +75,8 @@ struct TripEditorView: View {
                     Button {
                         showRegionPicker = true
                     } label: {
-                        HStack {
-                            Image(systemName: "mappin.circle.fill")
-                                .foregroundStyle(Theme.accent)
+                        HStack(spacing: 12) {
+                            SettingsIcon(systemImage: "mappin.and.ellipse", tint: Theme.IconTint.coral)
                             Text(region.map { store.fullName(of: $0) } ?? "Yer seç")
                                 .foregroundStyle(region == nil ? .secondary : .primary)
                             Spacer()
@@ -83,6 +94,7 @@ struct TripEditorView: View {
                 Section("Gezi") {
                     TextField("Başlık", text: $title,
                               prompt: Text(placeName.map { Format.autoTitle(place: $0, start: start) } ?? "Başlık (isteğe bağlı)"))
+                        .accessibilityIdentifier("editor.title")
                     DatePicker("Başlangıç", selection: datesBinding($start), displayedComponents: .date)
                     DatePicker("Bitiş", selection: datesBinding($end), in: start..., displayedComponents: .date)
                 }
@@ -90,6 +102,7 @@ struct TripEditorView: View {
                 Section("Notlar") {
                     TextField("Neler yaşadın, nereleri gördün?", text: $notes, axis: .vertical)
                         .lineLimit(4...12)
+                        .accessibilityIdentifier("editor.notes")
                 }
 
                 Section {
@@ -114,11 +127,21 @@ struct TripEditorView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
+            .swipeDownDismissesKeyboard()
+            // A swipe that was meant to close the keyboard must never throw away what was typed.
+            .interactiveDismissDisabled(hasChanges)
             .navigationTitle(isEditing ? "Geziyi düzenle" : "Yeni gezi")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Vazgeç") { dismiss() }
+                    Button("Vazgeç") {
+                        if hasChanges { confirmDiscard = true } else { dismiss() }
+                    }
+                    .confirmationDialog("Değişiklikler kaydedilmedi", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button("Kaydetmeden çık", role: .destructive) { dismiss() }
+                        Button("Düzenlemeye devam et", role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Kaydet") { save() }

@@ -11,6 +11,7 @@ struct MapCanvasView: View {
     var hatched: Set<String> = []
     var selectedID: String?
     /// Region to "pop" when it gets painted.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var paintEvent: PaintEvent?
     var onPaintConsumed: () -> Void = {}
     var onTap: (String) -> Void
@@ -107,7 +108,7 @@ struct MapCanvasView: View {
             let fill = fills[region.id] ?? Theme.land
             if let painting, painting.index == i, let p = paintProgress {
                 // Pop: grow slightly and settle back while the color fades in.
-                let k = 1 + 0.18 * sin(p * .pi)
+                let k = reduceMotion ? 1 : 1 + 0.18 * sin(p * .pi)
                 let c = CGPoint(x: region.bounds.minX + region.bounds.width / 2, y: region.bounds.minY + region.bounds.height / 2)
                 let pop = CGAffineTransform(translationX: c.x, y: c.y).scaledBy(x: k, y: k).translatedBy(x: -c.x, y: -c.y)
                 mapCtx.fill(map.paths[i], with: .color(Theme.land), style: FillStyle(eoFill: true))
@@ -126,7 +127,7 @@ struct MapCanvasView: View {
             mapCtx.stroke(path, with: .color(Theme.border), lineWidth: hairline)
         }
 
-        if let painting, let p = paintProgress, p < 1 {
+        if !reduceMotion, let painting, let p = paintProgress, p < 1 {
             var glow = mapCtx
             glow.opacity = 1 - p
             glow.stroke(map.paths[painting.index], with: .color(Theme.accent), lineWidth: (2 + 10 * p) / scale)
@@ -232,7 +233,7 @@ struct MapCanvasView: View {
         guard let event, event.ref.packID == map.pack.id, let index = map.indexByID[event.ref.regionID] else { return }
         onPaintConsumed()
         painting = (index, .now)
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         Task {
             try? await Task.sleep(for: .seconds(1))
             painting = nil

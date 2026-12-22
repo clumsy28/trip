@@ -57,7 +57,8 @@ struct TripListScreen: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
-            .searchable(text: $query, prompt: mode == .trips ? "Gezi, şehir veya not ara" : "İstek listende ara")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: mode == .trips ? "Gezi, şehir veya not ara" : "İstek listende ara")
             .navigationTitle("Geziler")
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
             .toolbar {
@@ -124,8 +125,10 @@ struct TripListScreen: View {
                     app.isAutoImportPresented = true
                 } label: {
                     Label("Fotoğraflarımdan bul", systemImage: "sparkles")
+                        .padding(.horizontal, 8)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primary)
+                .fixedSize()
                 Button("Elle gezi ekle") { showEditor = true }
             }
             .listRowBackground(Color.clear)
@@ -141,10 +144,16 @@ struct TripListScreen: View {
                         }
                     }
                 } header: {
-                    Text(String(group.year))
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(.primary)
-                        .textCase(nil)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(String(group.year))
+                            .font(.number(.title2))
+                            .foregroundStyle(.primary)
+                        Text("\(group.trips.count) gezi")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .textCase(nil)
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -171,8 +180,10 @@ struct TripListScreen: View {
                     showWishPicker = true
                 } label: {
                     Label("Yer ekle", systemImage: "plus")
+                        .padding(.horizontal, 8)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primary)
+                .fixedSize()
                 .accessibilityIdentifier("wishlist.emptyAdd")
             }
             .listRowBackground(Color.clear)
@@ -236,13 +247,20 @@ struct TripListScreen: View {
         let oldestOpen = wishes.filter { w in !(effectiveVisited()[w.packID]?.contains(w.regionID) ?? false) }
             .min { $0.addedAt < $1.addedAt }
         return HStack(spacing: 14) {
-            ProgressRing(fraction: total == 0 ? 0 : Double(fulfilled) / Double(total), lineWidth: 6)
-                .frame(width: 46, height: 46)
+            ZStack {
+                ProgressRing(fraction: total == 0 ? 0 : Double(fulfilled) / Double(total), lineWidth: 6)
+                Text("\(fulfilled)/\(total)")
+                    .font(.number(.caption, weight: .bold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.7)
+                    .padding(6)
+            }
+            .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 3) {
-                Text("\(total) hayalinden \(fulfilled) tanesi gerçekleşti")
+                Text(fulfilled == 0 ? "\(total) hayal seni bekliyor" : "\(total) hayalinden \(fulfilled) tanesi gerçekleşti")
                     .font(.headline)
-                Text(oldestOpen.map { "En eski hayalin: \(store.name(of: $0.ref)). Ne zaman gidiyoruz? ✈️" }
-                     ?? "Hepsini gezdin! Yeni hayaller ekle 🎉")
+                Text(oldestOpen.map { "En eski hayalin \(store.name(of: $0.ref)). Ne zaman gidiyoruz?" }
+                     ?? "Hepsini gezdin! Yeni hayaller ekle.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -272,10 +290,10 @@ struct WishRow: View {
     var body: some View {
         HStack(spacing: 12) {
             SettingsIcon(systemImage: fulfilled ? "checkmark" : "heart.fill",
-                         tint: fulfilled ? Theme.accent : Theme.wish, size: 36)
+                         tint: fulfilled ? Theme.IconTint.coral : Theme.wishIcon, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.name(of: wish.ref))
-                    .font(.headline)
+                    .font(.rowTitle)
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -284,9 +302,10 @@ struct WishRow: View {
             Spacer(minLength: 8)
             Text(fulfilled ? "Gittin!" : wish.addedAt.formatted(.relative(presentation: .named).locale(Format.locale)))
                 .font(.caption.weight(fulfilled ? .semibold : .regular))
-                .foregroundStyle(fulfilled ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(fulfilled ? AnyShapeStyle(Theme.accentText) : AnyShapeStyle(.secondary))
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 
     private var subtitle: String {

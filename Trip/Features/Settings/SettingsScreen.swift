@@ -10,6 +10,9 @@ struct SettingsScreen: View {
     @State private var showHomePicker = false
     @State private var confirmReset = false
     @State private var photoStatus = PhotoLibrary.status
+    @Query private var marks: [VisitedRegion]
+    @Query private var trips: [Trip]
+    private var tripCount: Int { trips.count }
 
     var body: some View {
         @Bindable var app = app
@@ -20,13 +23,13 @@ struct SettingsScreen: View {
                         ProfileScreen()
                     } label: {
                         HStack(spacing: 14) {
-                            AvatarView(profile: app.profile, size: 60)
-                            VStack(alignment: .leading, spacing: 2) {
+                            AvatarView(profile: app.profile, size: 64)
+                            VStack(alignment: .leading, spacing: 3) {
                                 Text(app.profile?.name ?? "Profil")
-                                    .font(.title3.weight(.semibold))
+                                    .font(.system(.title3, design: .serif, weight: .semibold))
                                     .foregroundStyle(.primary)
-                                Text("Profil, gezgin kartı ve daha fazlası")
-                                    .font(.subheadline)
+                                Text(travelSummary)
+                                    .font(.number(.subheadline, weight: .medium))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -40,7 +43,7 @@ struct SettingsScreen: View {
                         showHomePicker = true
                     } label: {
                         HStack {
-                            row("Memleketim", "house.fill", .blue)
+                            row("Memleketim", "house.fill", Theme.IconTint.sky)
                             Spacer()
                             Text(app.homeRegion.map { store.fullName(of: $0) } ?? "Seçilmedi")
                                 .foregroundStyle(.secondary)
@@ -58,19 +61,19 @@ struct SettingsScreen: View {
 
                 Section("Otomatik gezi bulma") {
                     Toggle(isOn: $app.includeHomeInAutoImport) {
-                        row("Memleketimi de dahil et", "house.and.flag.fill", .teal)
+                        row("Memleketimi de dahil et", "house.and.flag.fill", Theme.IconTint.sky)
                     }
                     Button {
                         app.isAutoImportPresented = true
                     } label: {
-                        row("Fotoğraflarımdan gezileri bul", "sparkles", .orange)
+                        row("Fotoğraflarımdan gezileri bul", "sparkles", Theme.IconTint.coral)
                     }
                     .tint(.primary)
                 }
 
                 Section("Galeri erişimi") {
                     HStack {
-                        row("Durum", "photo.on.rectangle.angled", .green)
+                        row("Durum", "photo.on.rectangle.angled", Theme.IconTint.sage)
                         Spacer()
                         Text(statusText).foregroundStyle(.secondary)
                     }
@@ -89,13 +92,13 @@ struct SettingsScreen: View {
                     Button(role: .destructive) {
                         confirmReset = true
                     } label: {
-                        row("Tüm gezileri ve işaretleri sil", "trash.fill", .red)
+                        row("Tüm gezileri ve işaretleri sil", "trash.fill", Theme.IconTint.rose)
                     }
                     #if DEBUG
                     Button {
                         DemoData.seed(into: context, appState: app)
                     } label: {
-                        row("Demo verisi yükle", "wand.and.stars", .purple)
+                        row("Demo verisi yükle", "wand.and.stars", Theme.IconTint.gray)
                     }
                     .tint(.primary)
                     #endif
@@ -108,7 +111,7 @@ struct SettingsScreen: View {
                         row("Sürüm", "info", .gray)
                     }
                     Link(destination: URL(string: "https://github.com/clumsy28/trip")!) {
-                        row("Kaynak kod (GitHub)", "chevron.left.forwardslash.chevron.right", .indigo)
+                        row("Kaynak kod (GitHub)", "chevron.left.forwardslash.chevron.right", Theme.IconTint.gray)
                     }
                     .tint(.primary)
                     Text("Harita sınırları Natural Earth verisinden üretilmiştir (public domain). Fotoğrafların cihazından dışarı çıkmaz.")
@@ -139,6 +142,18 @@ struct SettingsScreen: View {
     }
 
     /// Settings-app style row label: colored icon square + title.
+    /// "15 il · 6 ülke · 22 gezi"
+    private var travelSummary: String {
+        let refs = marks.map(\.ref)
+        let provinces = store.pack("turkey").map {
+            ProgressCalculator.effectiveVisited(in: $0, marks: refs, allPacks: store.packs).count
+        } ?? 0
+        let countries = store.pack("world").map {
+            ProgressCalculator.effectiveVisited(in: $0, marks: refs, allPacks: store.packs).count
+        } ?? 0
+        return "\(provinces) il · \(countries) ülke · \(tripCount) gezi"
+    }
+
     private func row(_ title: String, _ icon: String, _ tint: Color) -> some View {
         Label {
             Text(title)
