@@ -110,11 +110,6 @@ extension Font {
     }
 }
 
-extension String {
-    /// Locale-correct Turkish uppercasing ("i" → "İ").
-    var trUppercased: String { uppercased(with: Format.locale) }
-}
-
 // `nonisolated`: SwiftUI may resolve colors on its async render thread during animations. With the
 // app's default MainActor isolation the dynamic-provider closure would be MainActor-bound and trap there.
 nonisolated extension UIColor {

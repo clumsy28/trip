@@ -10,6 +10,7 @@ struct SettingsScreen: View {
     @State private var showHomePicker = false
     @State private var confirmReset = false
     @State private var photoStatus = PhotoLibrary.status
+    @Environment(\.scenePhase) private var scenePhase
     @Query private var marks: [VisitedRegion]
     @Query private var trips: [Trip]
     private var tripCount: Int { trips.count }
@@ -71,7 +72,7 @@ struct SettingsScreen: View {
                     Button {
                         app.isAutoImportPresented = true
                     } label: {
-                        SettingsRow(title: "Fotoğraflarımdan gezileri bul", icon: "sparkles", tint: Theme.IconTint.coral)
+                        SettingsRow(title: "Fotoğraflarımdan gezileri bul", icon: "photo.stack.fill", tint: Theme.IconTint.coral)
                     }
                     .tint(.primary)
                     Button {
@@ -139,6 +140,11 @@ struct SettingsScreen: View {
             .background(Theme.background)
             .navigationTitle("Ayarlar")
             .onAppear { photoStatus = PhotoLibrary.status }
+            // Access can change in the scan sheet or in iOS Settings while this screen stays open.
+            .onChange(of: app.isAutoImportPresented) { photoStatus = PhotoLibrary.status }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { photoStatus = PhotoLibrary.status }
+            }
             .sheet(isPresented: $showHomePicker) {
                 RegionPickerView(packIDs: MapPackStore.bundledPackIDs, title: "Nerede yaşıyorsun?") { ref in
                     app.homeRegionKey = ref.key

@@ -91,6 +91,21 @@ struct ResolverTests {
         (41.9028, 12.4964, "world:ITA"),    // Roma
         (35.6762, 139.6503, "world:JPN"),   // Tokyo
         (40.7128, -74.0060, "world:USA"),   // New York
+        // Greek islands off the Turkish coast: kept as their own parts of Greece, not snapped to Muğla / Aydın.
+        (36.8935, 27.2890, "world:GRC"),    // Kos, harbour
+        (37.7568, 26.9774, "world:GRC"),    // Samos, Vathy
+        (37.6913, 26.9431, "world:GRC"),    // Samos, Pythagoreio
+        (36.4349, 28.2176, "world:GRC"),    // Rodos
+        (38.3680, 26.1358, "world:GRC"),    // Sakız (Chios)
+        (39.1047, 26.5547, "world:GRC"),    // Midilli (Lesbos)
+        (36.9530, 26.9830, "world:GRC"),    // Kalimnos (Leros, Sömbeki and Meis are not in the 1:50m source)
+        // …and the Turkish towns across the water stay Turkish.
+        (37.8579, 27.2610, "turkey:TR-09"), // Kuşadası
+        (36.7378, 27.6867, "turkey:TR-48"), // Datça
+        (36.2018, 29.6377, "turkey:TR-07"), // Kaş
+        (38.3236, 26.3036, "turkey:TR-35"), // Çeşme
+        (39.3194, 26.6936, "turkey:TR-10"), // Ayvalık
+        (40.1983, 25.9067, "turkey:TR-17"), // Gökçeada
     ])
     func resolves(lat: Double, lon: Double, expected: String) {
         #expect(resolver.resolve(GeoPoint(lon: lon, lat: lat))?.key == expected)

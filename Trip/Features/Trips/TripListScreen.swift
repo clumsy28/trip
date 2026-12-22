@@ -68,7 +68,7 @@ struct TripListScreen: View {
                         Button {
                             app.isAutoImportPresented = true
                         } label: {
-                            Label("Fotoğraflarımdan bul", systemImage: "sparkles")
+                            Label("Fotoğraflarımdan bul", systemImage: "photo.stack")
                         }
                     }
                 }
@@ -95,8 +95,7 @@ struct TripListScreen: View {
             .sheet(item: $openWish) { ref in
                 RegionSheet(ref: ref, onOpenPack: { packID in
                     openWish = nil
-                    app.selectedPackID = packID
-                    app.selectedTab = .map
+                    app.showMap(pack: packID)
                 })
                 .presentationDetents([.medium, .large])
                 // Opaque: at the medium detent the glass let the map and trip cards bleed through the text.
@@ -127,10 +126,14 @@ struct TripListScreen: View {
                 Button {
                     app.isAutoImportPresented = true
                 } label: {
-                    Label("Fotoğraflarımdan bul", systemImage: "sparkles")
+                    Label("Fotoğraflarımdan bul", systemImage: "photo.stack")
                 }
                 .buttonStyle(.primaryCompact)
                 Button("Elle gezi ekle") { showEditor = true }
+                    // Borderless: a default-style button in a List row makes the whole row its tap target, so
+                    // tapping the explanation above opened the editor.
+                    .buttonStyle(.borderless)
+                    .tint(Theme.accentText)
             }
             .listRowBackground(Color.clear)
         } else if filtered.isEmpty {
@@ -258,13 +261,16 @@ struct TripListScreen: View {
                     .monospacedDigit()
                     .minimumScaleFactor(0.7)
                     .padding(6)
+                    // The ring has a fixed size; past this the count was cut to "2…" (the summary text beside it
+                    // still grows and says the same numbers).
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
             .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 3) {
                 Text(fulfilled == 0 ? "\(total) hedef seni bekliyor" : "\(total) hedeften \(fulfilled) tanesine ulaştın")
                     .font(.headline)
                 Text(oldestOpen.map { "En çok beklettiğin yer \(store.name(of: $0.ref)). Ne zaman gidiyoruz?" }
-                     ?? "Hepsine ulaştın! Yeni hedefler ekle.")
+                     ?? "Hepsine ulaştın. Yeni hedefler ekle.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -316,7 +322,7 @@ struct WishRow: View {
     }
 
     private var age: some View {
-        Text(fulfilled ? "Gittin!" : wish.addedAt.formatted(.relative(presentation: .named).locale(Format.locale)))
+        Text(fulfilled ? "Gittin" : wish.addedAt.formatted(.relative(presentation: .named).locale(Format.locale)))
             .font(.caption.weight(fulfilled ? .semibold : .regular))
             .foregroundStyle(fulfilled ? AnyShapeStyle(Theme.accentText) : AnyShapeStyle(.secondary))
     }

@@ -47,6 +47,8 @@ nonisolated enum PhotoLibrary {
         var samples: [PhotoSample] = []
         samples.reserveCapacity(total)
         for i in 0..<total {
+            // Closing the scan sheet cancels the task; a reopened sheet must not race a second full scan.
+            if i % 200 == 0, Task.isCancelled { break }
             let asset = result.object(at: i)
             if asset.location != nil, asset.creationDate != nil {
                 samples.append(sample(from: asset))
@@ -163,6 +165,8 @@ struct ImportedMedia: Identifiable, Hashable {
     var date: Date?
     var location: GeoPoint?
     var imageData: Data?
+    /// 360 px preview of `imageData`, made with it off the main actor.
+    var thumbnailData: Data?
 
     var sample: PhotoSample? {
         guard let date else { return nil }
@@ -170,24 +174,48 @@ struct ImportedMedia: Identifiable, Hashable {
     }
 }
 
+/// Picker selections turned into media, and how many of them couldn't be added.
+struct ImportResult {
+    var media: [ImportedMedia] = []
+    /// Videos picked without library access: they can't be copied, only referenced.
+    var skippedVideos = 0
+    /// Images whose data couldn't be loaded or decoded.
+    var unreadable = 0
+
+    /// Shown under the photos when something the user picked didn't make it, instead of silently dropping it.
+    var skippedMessage: String? {
+        var parts: [String] = []
+        if skippedVideos > 0 {
+            parts.append("\(skippedVideos) video eklenemedi. Videolar için Ayarlar > Trip > Fotoğraflar'dan galeri erişimi gerekiyor.")
+        }
+        if unreadable > 0 { parts.append("\(unreadable) fotoğraf okunamadı.") }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+}
+
 enum MediaImporter {
     /// Converts picker selections into importable media: a library reference when possible, otherwise
     /// a downscaled copy of the image (e.g. when the user only granted limited access).
-    static func importItems(_ items: [PhotosPickerItem]) async -> [ImportedMedia] {
-        var result: [ImportedMedia] = []
+    static func importItems(_ items: [PhotosPickerItem]) async -> ImportResult {
+        var result = ImportResult()
         for item in items {
             if let id = item.itemIdentifier, let asset = PhotoLibrary.asset(id) {
                 let sample = PhotoLibrary.sample(from: asset)
-                result.append(ImportedMedia(assetID: id, kind: sample.isVideo ? .video : .photo,
-                                            date: asset.creationDate, location: sample.location))
+                result.media.append(ImportedMedia(assetID: id, kind: sample.isVideo ? .video : .photo,
+                                                  date: asset.creationDate, location: sample.location))
                 continue
             }
-            let isVideo = item.supportedContentTypes.contains { $0.conforms(to: .movie) }
-            guard !isVideo,
-                  let data = try? await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data),
-                  let copy = image.downscaled(maxPixel: 2048).jpegData(compressionQuality: 0.85) else { continue }
-            result.append(ImportedMedia(assetID: nil, kind: .photo, date: nil, location: nil, imageData: copy))
+            if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+                result.skippedVideos += 1
+                continue
+            }
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let copy = await ImageDecoding.storableCopy(of: data) else {
+                result.unreadable += 1
+                continue
+            }
+            result.media.append(ImportedMedia(assetID: nil, kind: .photo, date: nil, location: nil,
+                                              imageData: copy.image, thumbnailData: copy.thumbnail))
         }
         return result
     }
@@ -199,7 +227,8 @@ enum MediaImporter {
     /// Adds media to a trip, skipping library assets that are already attached. Returns the new records.
     @discardableResult
     static func attach(_ items: [ImportedMedia], to trip: Trip) -> [TripMedia] {
-        var existing = Set((trip.media ?? []).compactMap(\.assetIdentifier))
+        let before = trip.media ?? []
+        var existing = Set(before.compactMap(\.assetIdentifier))
         var added: [TripMedia] = []
         for item in items {
             if let id = item.assetID {
@@ -208,13 +237,12 @@ enum MediaImporter {
             }
             let media = TripMedia(assetIdentifier: item.assetID, kind: item.kind, captureDate: item.date,
                                   location: item.location, imageData: item.imageData)
-            if let data = item.imageData {
-                media.thumbnailData = UIImage(data: data)?.downscaled(maxPixel: 360).jpegData(compressionQuality: 0.75)
-            }
+            media.thumbnailData = item.thumbnailData
             media.trip = trip
-            trip.media = (trip.media ?? []) + [media]
             added.append(media)
         }
+        // One assignment: appending one by one copied the whole relationship for every photo.
+        if !added.isEmpty { trip.media = before + added }
         return added
     }
 
@@ -255,6 +283,24 @@ nonisolated enum ImageDecoding {
             if let thumbnail = await image.byPreparingThumbnail(ofSize: size) { return thumbnail }
         }
         return await image.byPreparingForDisplay() ?? image
+    }
+
+    /// A picked image as stored when it can't stay a library reference: at most 2048 px, plus a 360 px preview.
+    /// ImageIO decodes straight to the smaller size (EXIF rotation applied), so a 48 MP photo never decodes in full.
+    @concurrent
+    static func storableCopy(of data: Data) async -> (image: Data, thumbnail: Data?)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        func scaled(_ maxPixel: Int) -> CGImage? {
+            CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+            ] as CFDictionary)
+        }
+        guard let large = scaled(2048), let image = UIImage(cgImage: large).jpegData(compressionQuality: 0.85) else { return nil }
+        let thumbnail = scaled(360).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.75) }
+        return (image, thumbnail)
     }
 
     /// Width ÷ height as displayed (EXIF rotation applied), read from the image header without decoding.

@@ -11,6 +11,10 @@ struct ProfileScreen: View {
     @Query private var wishes: [WishlistItem]
 
     @State private var name = ""
+    /// The saved name when editing began: the field saves as you type, so emptying it must not leave the
+    /// last remaining letter as the name.
+    @State private var nameBeforeEditing = ""
+    @FocusState private var nameFocused: Bool
     @State private var editingAvatar = false
     @State private var confirmSignOut = false
 
@@ -78,6 +82,7 @@ struct ProfileScreen: View {
                 TextField("Adın", text: $name)
                     .textContentType(.name)
                     .submitLabel(.done)
+                    .focused($nameFocused)
                     .accessibilityIdentifier("profile.name")
             }
 
@@ -99,10 +104,16 @@ struct ProfileScreen: View {
         .navigationTitle("Profil")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { name = app.profile?.name ?? "" }
+        // Signed out and in as someone else while this page stayed open: show the new name.
+        .onChange(of: app.profile?.createdAt) { name = app.profile?.name ?? "" }
         .onChange(of: name) { _, new in
             let trimmed = new.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty { update { $0.name = trimmed } }
         }
+        .onChange(of: nameFocused) { _, focused in
+            if focused { nameBeforeEditing = app.profile?.name ?? "" } else { restoreNameIfEmpty() }
+        }
+        .onDisappear { restoreNameIfEmpty() }
         .sheet(isPresented: $editingAvatar) {
             if let profile {
                 AvatarEditorSheet(profile: profile)
@@ -150,6 +161,13 @@ struct ProfileScreen: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+
+    /// An emptied field goes back to the name it had before editing.
+    private func restoreNameIfEmpty() {
+        guard name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !nameBeforeEditing.isEmpty else { return }
+        name = nameBeforeEditing
+        update { $0.name = nameBeforeEditing }
     }
 
     private func update(_ change: (inout UserProfile) -> Void) {

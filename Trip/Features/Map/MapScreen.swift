@@ -12,13 +12,15 @@ struct MapScreen: View {
     @State private var selection: RegionRef?
     @State private var pendingSelection: RegionRef?
     @State private var showSearch = false
+    /// Trip pages opened from the recent-trip cards.
+    @State private var path: [Trip] = []
 
     var body: some View {
         let renderable = store.renderable(app.selectedPackID)
         let pack = renderable.pack
         let visual = MapVisualState(pack: pack, marks: marks, wishes: wishes, store: store, home: app.homeRegion)
 
-        NavigationStack {
+        NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 header(pack: pack, progress: visual.progress)
                 MapCanvasView(
@@ -26,7 +28,8 @@ struct MapScreen: View {
                     fills: visual.fills,
                     hatched: visual.hatched,
                     selectedID: selection?.packID == pack.id ? selection?.regionID : nil,
-                    paintEvent: selection == nil && !showSearch ? app.paintEvent : nil,
+                    // Held while a sheet covers the map (the scan included), so the painting plays where it's seen.
+                    paintEvent: selection == nil && !showSearch && !app.isAutoImportPresented ? app.paintEvent : nil,
                     onPaintConsumed: { app.paintEvent = nil },
                     onTap: { id in selection = RegionRef(packID: pack.id, regionID: id) })
                     .id(pack.id)
@@ -41,6 +44,12 @@ struct MapScreen: View {
             .background(Theme.ocean.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
+            .onChange(of: app.showMapRequest) {
+                // Arriving from another tab: show the map itself, without a pop animation on the way in.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { path.removeAll() }
+            }
             .task {
                 #if DEBUG
                 if let ref = LaunchOptions.takeOpenRegion() { selection = ref }
@@ -89,7 +98,7 @@ struct MapScreen: View {
                 .frame(maxWidth: 240)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("map.packPicker")
-                FloatingButton(systemImage: "sparkles", label: "Fotoğraflarımdan bul", identifier: "map.autoImport") {
+                FloatingButton(systemImage: "photo.stack", label: "Fotoğraflarımdan bul", identifier: "map.autoImport") {
                     app.isAutoImportPresented = true
                 }
             }

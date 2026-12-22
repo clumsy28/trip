@@ -22,7 +22,14 @@ struct RootView: View {
         .sheet(isPresented: $app.isAutoImportPresented) {
             AutoImportScreen()
         }
-        .fullScreenCover(isPresented: Binding(get: { app.profile == nil }, set: { _ in })) {
+        .fullScreenCover(isPresented: Binding(get: { app.profile == nil }, set: { _ in }), onDismiss: {
+            // After the cover has fully gone: presenting earlier (a fixed delay before) could be dropped,
+            // and then every "Fotoğraflarımdan bul" stayed dead until the next launch.
+            if app.scanAfterWelcome {
+                app.scanAfterWelcome = false
+                app.isAutoImportPresented = true
+            }
+        }) {
             WelcomeFlow()
         }
     }

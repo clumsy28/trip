@@ -32,7 +32,11 @@ struct TripEditorView: View {
     @State private var isImporting = false
     @State private var inferredHint: String?
     @State private var accessDenied = false
+    /// "2 video eklenemedi…" after an import that dropped something.
+    @State private var importNote: String?
     @State private var confirmDiscard = false
+    /// Set by the first Kaydet: a second tap while the sheet is closing must not save the trip again.
+    @State private var isSaving = false
     @State private var notesFrame: CGRect?
 
     init(mode: Mode, onSaved: ((Trip) -> Void)? = nil) {
@@ -86,7 +90,7 @@ struct TripEditorView: View {
                     }
                     .accessibilityIdentifier("editor.place")
                     if let inferredHint {
-                        Label(inferredHint, systemImage: "sparkles")
+                        Label(inferredHint, systemImage: "photo.stack")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -113,8 +117,15 @@ struct TripEditorView: View {
                     } label: {
                         Label("Galeriden fotoğraf/video ekle", systemImage: "photo.badge.plus")
                     }
+                    // One import at a time: a second one finishing later would turn Kaydet back on too early.
+                    .disabled(isImporting)
                     if isImporting {
                         HStack { ProgressView(); Text("Ekleniyor…").foregroundStyle(.secondary) }
+                    }
+                    if let importNote {
+                        Label(importNote, systemImage: "exclamationmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                     if !pending.isEmpty {
                         pendingGrid
@@ -147,7 +158,7 @@ struct TripEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Kaydet") { save() }
-                        .disabled(region == nil || isImporting)
+                        .disabled(region == nil || isImporting || isSaving)
                         .accessibilityIdentifier("editor.save")
                 }
             }
@@ -209,9 +220,12 @@ struct TripEditorView: View {
     private func importPicked(_ items: [PhotosPickerItem]) async {
         isImporting = true
         defer { isImporting = false; pickerItems = [] }
-        let imported = await MediaImporter.importItems(items)
+        let result = await MediaImporter.importItems(items)
         let known = Set(pending.compactMap(\.assetID))
-        pending += imported.filter { $0.assetID == nil || !known.contains($0.assetID!) }
+        withMotion {
+            pending += result.media.filter { $0.assetID == nil || !known.contains($0.assetID!) }
+            importNote = result.skippedMessage
+        }
         inferFromPhotos()
     }
 
@@ -237,7 +251,8 @@ struct TripEditorView: View {
     }
 
     private func save() {
-        guard let region else { return }
+        guard let region, !isSaving else { return }
+        isSaving = true
         let wasVisited = context.visitedRegion(for: region) != nil
         let visited = context.markVisited(region)
         let trip: Trip

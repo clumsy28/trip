@@ -45,7 +45,7 @@ struct RegionSheet: View {
         var chip: (text: String, symbol: String, style: Chip.Style) {
             switch self {
             case .home: ("Memleketin", "house.fill", .home)
-            case .reachedWish: ("Hedefine ulaştın!", "sparkles", .accent)
+            case .reachedWish: ("Hedefine ulaştın", "sparkles", .accent)
             case .visited: ("Gidildi", "checkmark.seal.fill", .accent)
             case .wished: ("Hedeflerinde", "heart.fill", .wish)
             case .notVisited: ("Henüz gidilmedi", "circle.dashed", .neutral)
@@ -163,12 +163,14 @@ struct RegionSheet: View {
 
         .frame(maxWidth: .infinity, alignment: .leading)
         // Whole-point height: with a fractional title height the rows below land between pixels and a 1 px
-        // seam of the sheet background shows between two trip rows.
-        .frame(minHeight: headerHeight, alignment: .top)
+        // seam of the sheet background shows between two trip rows. The natural height is measured before the
+        // frame, so the header can also shrink again (measured after it, a tall moment during the sheet's
+        // resize stuck as a big gap above "Geziler").
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             let rounded = height.rounded(.up)
             if rounded != headerHeight { headerHeight = rounded }
         }
+        .frame(minHeight: headerHeight, alignment: .top)
     }
 
     private func subpackSection(_ sub: MapPack) -> some View {
@@ -210,6 +212,7 @@ struct TripRow: View {
     var showPlace = true
 
     @Environment(MapPackStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// "Muğla · 20–23 Haz 2025 · 12 fotoğraf" – place only when the title doesn't already say it.
     private func subtitle(place: String) -> String {
@@ -224,7 +227,12 @@ struct TripRow: View {
 
     var body: some View {
         let place = store.name(of: trip.regionRef)
-        HStack(spacing: 12) {
+        // At accessibility text sizes the cover goes above the text, which then gets the full row width
+        // (beside it, names broke mid-word: "Gaziant / ep").
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             TripCoverView(trip: trip, placeName: place, size: 72)
                 .frame(width: 64, height: 64)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

@@ -3,7 +3,15 @@ import SwiftData
 import SwiftUI
 
 struct TripDetailScreen: View {
-    @Bindable var trip: Trip
+    let trip: Trip
+
+    /// The trip itself, looked up again: empty once it's deleted somewhere else (its place un-marked on the map,
+    /// "Tüm gezileri ve işaretleri sil"), and then this screen closes instead of showing a deleted trip.
+    @Query private var current: [Trip]
+    /// Set by this screen's own "Geziyi sil", which already closes the screen.
+    @State private var deleting = false
+    /// "2 video eklenemedi…" after an import that dropped something.
+    @State private var importNote: String?
 
     @Environment(MapPackStore.self) private var store
     @Environment(\.modelContext) private var context
@@ -25,7 +33,28 @@ struct TripDetailScreen: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
+    init(trip: Trip) {
+        self.trip = trip
+        let id = trip.id
+        _current = Query(filter: #Predicate<Trip> { $0.id == id })
+    }
+
     var body: some View {
+        Group {
+            // Deleted somewhere else: draw nothing from the deleted model while the screen closes. The list's own
+            // background, so the page sliding away as you come back to the tab doesn't flash white.
+            if current.isEmpty && !deleting {
+                Theme.background
+            } else {
+                detail
+            }
+        }
+        .onChange(of: current.isEmpty) { _, gone in
+            if gone && !deleting { dismiss() }
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
         let place = store.name(of: trip.regionRef)
         let media = trip.mediaList
         let coverID = media.count > 1 ? trip.cover?.id : nil
@@ -53,10 +82,18 @@ struct TripDetailScreen: View {
                                 .font(.subheadline.weight(.semibold))
                         }
                         .foregroundStyle(Theme.accentText)
+                        .disabled(isImporting)
                     }
                     .padding(.horizontal)
 
                     if isImporting { ProgressView().frame(maxWidth: .infinity) }
+                    if let importNote {
+                        Label(importNote, systemImage: "exclamationmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal)
+                            .motionTransition(.opacity.combined(with: .move(edge: .top)))
+                    }
 
                     if media.isEmpty {
                         Text("Bu geziye henüz fotoğraf eklenmedi.")
@@ -119,6 +156,7 @@ struct TripDetailScreen: View {
                 Menu {
                     Button { showEditor = true } label: { Label("Düzenle", systemImage: "pencil") }
                     Button { Task { await openPicker() } } label: { Label("Fotoğraf ekle", systemImage: "photo.badge.plus") }
+                        .disabled(isImporting)
                     Divider()
                     Button(role: .destructive) { confirmDelete = true } label: { Label("Geziyi sil", systemImage: "trash") }
                 } label: {
@@ -141,6 +179,7 @@ struct TripDetailScreen: View {
         }
         .confirmationDialog("Gezi silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Geziyi sil", role: .destructive) {
+                deleting = true
                 context.delete(trip)
                 try? context.save()
                 dismiss()
@@ -151,7 +190,9 @@ struct TripDetailScreen: View {
     }
 
     private func hero(place: String, title: String) -> some View {
-        TripCoverView(trip: trip, placeName: place, size: 800)
+        // Points, not pixels (the image view multiplies by the screen scale): wide enough for the widest iPhone.
+        // 800 made PhotoKit decode a 2400 px square for a 340 pt tall header.
+        TripCoverView(trip: trip, placeName: place, size: 460)
             .frame(height: Self.heroHeight)
             .frame(maxWidth: .infinity)
             .clipped()
@@ -162,10 +203,9 @@ struct TripDetailScreen: View {
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(store.fullName(of: trip.regionRef).trUppercased)
-                        .font(.caption.weight(.bold))
-                        .tracking(1.2)
-                        .foregroundStyle(.white.opacity(0.85))
+                    Text(store.fullName(of: trip.regionRef))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.9))
                     Text(title)
                         .heroTitleStyle()
                         .lineLimit(3)
@@ -183,7 +223,7 @@ struct TripDetailScreen: View {
             }
             .overlay(alignment: .topTrailing) {
                 if trip.source == .autoImport {
-                    Label("Otomatik bulundu", systemImage: "sparkles")
+                    Label("Fotoğraflardan bulundu", systemImage: "photo.stack")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10)
@@ -234,9 +274,12 @@ struct TripDetailScreen: View {
     private func addPicked(_ items: [PhotosPickerItem]) async {
         isImporting = true
         defer { isImporting = false; pickerItems = [] }
-        let imported = await MediaImporter.importItems(items)
+        let result = await MediaImporter.importItems(items)
+        // The trip may have been deleted (here or elsewhere) while the photos were loading.
+        guard !current.isEmpty, !deleting else { return }
         let added = withMotion {
-            let added = MediaImporter.attach(imported, to: trip)
+            importNote = result.skippedMessage
+            let added = MediaImporter.attach(result.media, to: trip)
             try? context.save()
             return added
         }

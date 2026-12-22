@@ -27,7 +27,18 @@ final class AppState {
 
     var selectedTab: AppTab = .map
     var isAutoImportPresented = false
+    /// Set by the welcome flow's "Fotoğraflarımı tara": the scan opens once the welcome cover has gone.
+    var scanAfterWelcome = false
     var paintEvent: PaintEvent?
+    /// Bumped by `showMap`: the map tab drops a trip page it still had open.
+    var showMapRequest = 0
+
+    /// "Haritada gör", "… haritasında aç": switch to the map tab at its root, optionally on another pack.
+    func showMap(pack packID: String? = nil) {
+        if let packID { selectedPackID = packID }
+        showMapRequest += 1
+        selectedTab = .map
+    }
 
     var selectedPackID: String {
         didSet { defaults.set(selectedPackID, forKey: Keys.pack) }

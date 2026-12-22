@@ -13,6 +13,7 @@ struct RegionPickerView: View {
     @Query private var marks: [VisitedRegion]
     @Query private var wishes: [WishlistItem]
     @State private var query = ""
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let visited = Set(marks.map(\.regionKey))
@@ -30,12 +31,23 @@ struct RegionPickerView: View {
                                     dismiss()
                                 } label: {
                                     HStack {
-                                        Text(region.name)
-                                            .foregroundStyle(.primary)
-                                        Spacer()
-                                        Text(region.group)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                        // At accessibility sizes the group goes under the name, so the name keeps
+                                        // the full width ("Afyonkara / hisar" otherwise).
+                                        if dynamicTypeSize.isAccessibilitySize {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(region.name)
+                                                Text(region.group)
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            Spacer(minLength: 0)
+                                        } else {
+                                            Text(region.name)
+                                            Spacer()
+                                            Text(region.group)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
                                         if visited.contains(ref.key) {
                                             Image(systemName: "checkmark.circle.fill")
                                                 .foregroundStyle(Theme.accent)
@@ -45,6 +57,8 @@ struct RegionPickerView: View {
                                         }
                                     }
                                 }
+                                // A List button paints its label in the tint (coral, failing contrast): names are text.
+                                .tint(.primary)
                                 .accessibilityIdentifier("region.\(region.id)")
                             }
                         }

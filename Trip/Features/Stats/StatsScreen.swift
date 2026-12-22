@@ -83,7 +83,7 @@ struct StatsScreen: View {
                 } else {
                     Text("\(progress.visited) \(pack.unitName) gezdin")
                         .font(.title3.weight(.semibold))
-                    Text(remaining > 0 ? "\(remaining) \(pack.unitName) daha seni bekliyor" : "Hepsini gezdin!")
+                    Text(remaining > 0 ? "\(remaining) \(pack.unitName) daha seni bekliyor" : "Hepsini gezdin")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -149,25 +149,24 @@ struct StatsScreen: View {
     }
 
     private func highlightTiles(_ stats: TripStats) -> [StatTile] {
-        typealias T = Theme.IconTint
         var tiles = [
-            StatTile(systemImage: "suitcase.fill", value: Format.number(stats.totalTrips), label: "Gezi", tint: T.coral),
-            StatTile(systemImage: "sun.max.fill", value: Format.number(stats.totalDays), label: "Yolda geçen gün", tint: T.apricot),
-            StatTile(systemImage: "mappin.and.ellipse", value: Format.number(stats.distinctRegions), label: "Farklı yer", tint: T.sky),
-            StatTile(systemImage: "photo.stack.fill", value: Format.number(stats.totalMedia), label: "Fotoğraf ve video", tint: T.sage),
+            StatTile(systemImage: "suitcase.fill", value: Format.number(stats.totalTrips), label: "Gezi"),
+            StatTile(systemImage: "sun.max.fill", value: Format.number(stats.totalDays), label: "Yolda geçen gün"),
+            StatTile(systemImage: "mappin.and.ellipse", value: Format.number(stats.distinctRegions), label: "Farklı yer"),
+            StatTile(systemImage: "photo.stack.fill", value: Format.number(stats.totalMedia), label: "Fotoğraf ve video"),
         ]
         if let most = stats.mostVisited {
             tiles.append(StatTile(systemImage: "star.fill", value: most.name, label: "En çok gidilen · \(most.trips) gezi",
-                                  tint: T.rose, valueIsPlace: true))
+                                  valueIsPlace: true))
         }
         if let longest = stats.longestTrip {
             let days = TripStats.days(of: longest, calendar: .current).count
             tiles.append(StatTile(systemImage: "hourglass", value: longest.regionName, label: "En uzun gezi · \(days) gün",
-                                  tint: T.apricot, valueIsPlace: true))
+                                  valueIsPlace: true))
         }
         if let latest = stats.latestNewRegion {
             tiles.append(StatTile(systemImage: "sparkles", value: latest.regionName,
-                                  label: "Son keşif · \(Format.monthYear(latest.start))", tint: T.coral, valueIsPlace: true))
+                                  label: "Son keşif · \(Format.monthYear(latest.start))", valueIsPlace: true))
         }
         if !wishes.isEmpty { tiles.append(wishTile) }
         return tiles
@@ -203,16 +202,15 @@ struct PercentText: View {
     }
 }
 
-/// Card heading: a small uppercase eyebrow and, when there is something to say, a one-line summary.
+/// Card heading: a small eyebrow in sentence case and, when there is something to say, a one-line summary.
 struct CardHeader: View {
     let eyebrow: String
     var title: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(eyebrow.trUppercased)
+            Text(eyebrow)
                 .font(.footnote.weight(.semibold))
-                .tracking(0.6)
                 .foregroundStyle(.secondary)
             if let title {
                 Text(title)

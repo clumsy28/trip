@@ -79,9 +79,14 @@ struct MediaThumbnail: View {
     var size: CGFloat = 120
 
     var body: some View {
+        // Large sizes (the trip cover) use the stored copy rather than the 360 px thumbnail, which looked soft.
+        let large = size > 360
         AssetImageView(assetID: media.assetIdentifier,
-                       fallbackData: media.thumbnailData ?? media.imageData,
+                       fallbackData: large ? (media.imageData ?? media.thumbnailData) : (media.thumbnailData ?? media.imageData),
                        targetSize: CGSize(width: size, height: size))
+            // A new identity per photo: copied photos (no library ID) share one load key, so without it the image
+            // view kept showing the previous cover after "Kapak fotoğrafı yap" or after removing the cover photo.
+            .id(media.id)
             .overlay(alignment: .bottomLeading) {
                 if media.kind == .video {
                     Image(systemName: "video.fill")

@@ -103,6 +103,8 @@ TEST_RUNNER_TRIP_AUDIT=1 xcodebuild test -project Trip.xcodeproj -scheme Trip \
 # Büyük yazı için: TEST_RUNNER_TRIP_AUDIT_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
 ```
 
+T9 zorlar: Türkçe harfsiz arama, emojili uzun başlık, form ortasında ana ekrana çıkış, Kaydet'e çift dokunma. T10 galeri izni kapalıyken çalışır; önce `xcrun simctl privacy <udid> revoke photos com.clumsy28.trip`, sonra `grant`. T11 ve T12 silinen gezinin açık sayfasını, boş listede açıklamaya dokunmayı, yeniden girişte profil adını, kopyalanmış fotoğraflarda kapak değişimini ve tarama sonuçlarını aşağı çekmeyi dener.
+
 ### Geçiş kontrolü
 
 `TripUITests/MotionWalkthrough.swift` her animasyonlu değişikliği bir kez tetikler ve her adımdan önce `MOTION-MARK|ad|zaman` yazar. Ekran kaydıyla (`xcrun simctl io <udid> recordVideo`) birlikte çalıştırınca kare farklarından her geçişin kaç karede bittiği görülür: tek karede biten değişiklik "zıplıyor" demektir. Normal test koşusunda atlanır:
@@ -120,6 +122,8 @@ M6 ve M8 simülatörün galerisindeki test fotoğraflarını (`Tools/make_test_p
 ```bash
 ./Tools/geodata/build.sh   # curl + npx mapshaper + python3
 ```
+
+Dünya haritasında her ada ayrı sadeleştirilir (`-explode` … `-dissolve`), 10.000 km²'den küçük parçalar daha çok nokta tutar. Yoksa Kos ve Sisam gibi adalar kayboluyor, oralarda çekilen fotoğraflar karşı kıyıdaki ile düşüyordu. Leros, Sömbeki ve Meis 1:50m kaynakta yok.
 
 ## Yol haritası
 

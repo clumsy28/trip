@@ -55,6 +55,7 @@ final class AutoImportModel {
                 if case .scanning = self.phase { self.phase = .scanning(done: done, total: total) }
             }
         }
+        guard !Task.isCancelled else { return } // the sheet was closed mid-scan
         samplesByID = scan.samplesByID
         scannedCount = scan.scanned
         locatedCount = scan.samplesByID.count
@@ -132,6 +133,12 @@ struct AutoImportScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var model = AutoImportModel()
+    /// The scan, cancelled when the sheet goes away.
+    @State private var scanTask: Task<Void, Never>?
+    @State private var confirmClose = false
+
+    /// Reviewed suggestions that haven't been added yet.
+    private var hasUnsavedSelection: Bool { model.stage == 3 && !model.selected.isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -158,10 +165,19 @@ struct AutoImportScreen: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Kapat") { dismiss() }
+                    Button("Kapat") {
+                        if hasUnsavedSelection { confirmClose = true } else { dismiss() }
+                    }
+                    .confirmationDialog("Seçtiğin geziler eklenmedi", isPresented: $confirmClose, titleVisibility: .visible) {
+                        Button("Eklemeden kapat", role: .destructive) { dismiss() }
+                        Button("Seçime dön", role: .cancel) {}
+                    }
                 }
             }
         }
+        // A swipe down must not throw away a scan in progress or the suggestions being reviewed.
+        .interactiveDismissDisabled(model.stage == 2 || hasUnsavedSelection)
+        .onDisappear { scanTask?.cancel() }
     }
 
     // MARK: Phases
@@ -169,7 +185,7 @@ struct AutoImportScreen: View {
     private var intro: some View {
         VStack(spacing: 24) {
             Spacer()
-            Image(systemName: "sparkles.rectangle.stack.fill")
+            Image(systemName: "photo.stack.fill")
                 .font(.system(size: 64))
                 .foregroundStyle(Theme.accent)
                 .symbolEffect(.bounce, options: .nonRepeating)
@@ -194,7 +210,7 @@ struct AutoImportScreen: View {
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             Spacer()
             Button {
-                Task { await model.start(store: store, app: app, context: context) }
+                scanTask = Task { await model.start(store: store, app: app, context: context) }
             } label: {
                 Text("Galerimi tara")
             }
@@ -301,14 +317,14 @@ struct AutoImportScreen: View {
                 .foregroundStyle(Theme.accent)
                 .symbolEffect(.bounce, options: .nonRepeating)
                 .symbolEffectsRemoved(Motion.isReduced)
-            Text("Harika!")
+            Text(trips > 0 ? "Gezilerin eklendi" : "Fotoğrafların eklendi")
                 .font(.largeTitle.weight(.bold))
             Text("\(trips) gezi oluşturuldu, \(photos) fotoğraf/video eklendi" + (places > 0 ? ", \(places) yeni yer boyandı." : "."))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             Spacer()
             Button {
-                app.selectedTab = .map
+                app.showMap()
                 dismiss()
             } label: {
                 Text("Haritada gör")

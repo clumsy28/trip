@@ -184,6 +184,10 @@ struct WelcomeFlow: View {
                 }
                 .padding(16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+
+                // At accessibility sizes the note scrolls with the content: pinned under the button it took
+                // four lines of the little room left for the name field.
+                if dynamicTypeSize.isAccessibilitySize { lockNote }
             }
             .motionAnimation(Motion.standard, value: nameFocused)
         } actions: {
@@ -192,11 +196,15 @@ struct WelcomeFlow: View {
                               enabled: !trimmedName.isEmpty) {
                     go(to: .home)
                 }
-                Label("Şifre yok, e-posta yok. Hesabın bu cihazda tutulur.", systemImage: "lock.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                if !dynamicTypeSize.isAccessibilitySize { lockNote }
             }
         }
+    }
+
+    private var lockNote: some View {
+        Label("Şifre yok, e-posta yok. Hesabın bu cihazda tutulur.", systemImage: "lock.fill")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
     }
 
     /// A short pick here; the full set lives on the profile page.
@@ -313,7 +321,7 @@ struct WelcomeFlow: View {
     private var photosStep: some View {
         stepPage {
             VStack(alignment: .leading, spacing: 22) {
-                Image(systemName: "sparkles.rectangle.stack.fill")
+                Image(systemName: "photo.stack.fill")
                     .font(.system(size: 56))
                     .foregroundStyle(Theme.accent)
                     .symbolEffect(.bounce, options: .nonRepeating)
@@ -350,13 +358,8 @@ struct WelcomeFlow: View {
             try? context.save()
         }
         app.hasCompletedOnboarding = true
+        app.scanAfterWelcome = scanPhotos // RootView opens the scan when the cover has dismissed
         app.profile = draftProfile // dismisses this cover
-        if scanPhotos {
-            Task {
-                try? await Task.sleep(for: .milliseconds(650)) // let the cover finish dismissing
-                app.isAutoImportPresented = true
-            }
-        }
     }
 }
 

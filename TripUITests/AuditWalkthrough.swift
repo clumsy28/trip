@@ -553,4 +553,363 @@ final class AuditWalkthrough: XCTestCase {
             }
         }
     }
+
+    // MARK: T9 – stress: search without Turkish letters, long text with emoji, leaving mid-form,
+    // pulling an edited sheet down, a double tap on Kaydet, a long profile name
+
+    func testT9Stress() {
+        thread = "T9"
+        let app = launch(["-seedDemoData"])
+        XCTAssertTrue(el(app, "map.progress").waitForExistence(timeout: 10))
+        tap(el(app, "map.search"))
+        let search = app.searchFields.firstMatch
+        tap(search)
+        search.typeText("igdir")
+        pause()
+        shot(app, "search-igdir")
+        XCTAssertTrue(el(app, "region.TR-76").exists, "'igdir' didn't find Iğdır")
+        tap(el(app, "region.TR-76"))
+        pause(1.2)
+        tap(el(app, "region.newTrip"))
+        pause(1.2)
+        let long = "Iğdır'dan Ağrı Dağı'na uzun bir yol: Doğubayazıt, İshak Paşa Sarayı ve Çıldır Gölü 🏔️🚙"
+        let title = el(app, "editor.title")
+        if tap(title) { title.typeText(long) }
+        pause()
+        shot(app, "editor-long-title")
+
+        // Leave mid-form and come back.
+        XCUIDevice.shared.press(.home)
+        pause(1.5)
+        app.activate()
+        pause(1.2)
+        shot(app, "editor-after-home")
+        XCTAssertTrue(el(app, "editor.save").exists, "The editor closed after going to the home screen")
+        XCTAssertEqual(title.value as? String, long, "The title changed after going to the home screen")
+
+        // Pulling the edited sheet down must not throw the text away.
+        app.swipeDown()  // first closes the keyboard
+        pause(0.5)
+        let bar = app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.05, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: 500)), withVelocity: .fast,
+                  thenHoldForDuration: 0)
+        pause()
+        shot(app, "editor-pulled-down")
+        XCTAssertTrue(el(app, "editor.save").exists, "Pulling the sheet down closed the editor and lost the text")
+        tap(app.buttons["Vazgeç"])
+        pause(0.6)
+        shot(app, "editor-discard-confirm")
+        // iOS 27 shows this dialog as a popover without its cancel button; a tap outside closes it.
+        if app.buttons["Düzenlemeye devam et"].exists {
+            app.buttons["Düzenlemeye devam et"].tap()
+        } else {
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        }
+        pause(1)
+        XCTAssertFalse(app.buttons["Kaydetmeden çık"].exists, "The discard dialog didn't close")
+
+        // A quick double tap on Kaydet makes one trip.
+        el(app, "editor.save").doubleTap()
+        pause(1.5)
+        shot(app, "region-after-double-save")
+        // The region sheet counts its trips in the section title ("Geziler (1)"); one trip row has several
+        // elements carrying the title, so counting labels overcounts.
+        let header = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Geziler ('")).firstMatch
+        let shown = header.exists ? header.label : "(no trips header)"
+        let note = XCTAttachment(string: "Region sheet after a double tap on Kaydet: \(shown)")
+        note.name = "T9-double-save-count"
+        note.lifetime = .keepAlways
+        add(note)
+        XCTAssertEqual(shown, "Geziler (1)", "A double tap on Kaydet saved more than one trip")
+        let trip = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'İshak Paşa'")).firstMatch
+        if tap(trip) {
+            pause(1.5)
+            shot(app, "trip-detail-long-title")
+            audit(app, "trip-detail-long-title")
+        }
+
+        // The long title in the trips list.
+        app.navigationBars.buttons.firstMatch.tap()
+        pause()
+        for _ in 0..<3 where el(app, "region.newTrip").exists {
+            app.swipeDown(velocity: .fast)
+            pause(0.6)
+        }
+        tab(app, "Geziler")
+        shot(app, "trips-with-long-title")
+
+        // A long profile name with emoji.
+        tab(app, "Ayarlar")
+        tap(el(app, "settings.profile"))
+        pause(1)
+        let name = el(app, "profile.name")
+        if tap(name) {
+            name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20)
+                          + "Şebnem Güzelçağlayan-Öztürkoğulları 🌍")
+        }
+        app.swipeDown()
+        pause()
+        shot(app, "profile-long-name")
+        app.navigationBars.buttons.firstMatch.tap()
+        pause()
+        shot(app, "settings-long-name")
+    }
+
+    // MARK: T10 – photo access turned off. Run after `xcrun simctl privacy <udid> revoke photos com.clumsy28.trip`
+    // and grant it again afterwards.
+
+    func testT10PhotosDenied() {
+        thread = "T10"
+        let app = launch(["-seedDemoData", "-initialTab", "settings"])
+        pause(1.2)
+        shot(app, "settings-access-off")
+        tab(app, "Geziler")
+        tap(app.segmentedControls["trips.mode"].buttons["Gezilerim"]) // the mode is remembered across launches
+        pause(0.6)
+        // By name: the first cell is the Gezilerim | Hedeflerim row, and tapping its middle switched the mode.
+        let first = app.staticTexts["Kapadokya balonları"]
+        reveal(first, in: app)
+        if tap(first) {
+            pause(1.2)
+            shot(app, "trip-detail-access-off")
+            if tap(app.buttons["Ekle"].firstMatch) {
+                pause(4) // the system picker loads its grid
+                shot(app, "picker-access-off")
+                // The picker runs out of process: pick by position, the first two grid cells, then the ✓ top right.
+                let window = app.windows.firstMatch
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: 0.42)).tap()
+                pause(0.4)
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
+                pause(0.6)
+                shot(app, "picker-picked")
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.115)).tap()
+                pause(4)
+                shot(app, "trip-detail-after-pick-access-off")
+            }
+        }
+        // Auto-import explains why it can't run.
+        tab(app, "Ayarlar")
+        let autoImport = app.buttons.matching(NSPredicate(format: "label CONTAINS 'gezileri bul'")).firstMatch
+        if tap(autoImport) { pause(1.2) }
+        shot(app, "autoimport-access-off")
+        if tap(el(app, "autoImport.start")) { pause(1.5) }
+        shot(app, "autoimport-denied")
+    }
+
+    // MARK: T11 – navigation checks: a deleted trip's open detail, the empty trips row, signing in again
+
+    func testT11NavigationChecks() {
+        thread = "T11"
+        // A trip open in Geziler is deleted from the map (unmarking its place).
+        var app = launch(["-seedDemoData", "-initialTab", "trips"])
+        let trip = app.staticTexts["Kapadokya balonları"]
+        reveal(trip, in: app)
+        if tap(trip) {
+            pause(1.2)
+            shot(app, "detail-open")
+            tab(app, "Harita")
+            tap(el(app, "map.search"))
+            let search = app.searchFields.firstMatch
+            tap(search)
+            search.typeText("nevs")
+            pause()
+            tap(el(app, "region.TR-50"))
+            pause(1.2)
+            tap(app.buttons["İşareti kaldır"])
+            pause(0.6)
+            shot(app, "unmark-confirm")
+            tap(app.buttons["1 geziyle birlikte sil"])
+            pause(1)
+            for _ in 0..<3 where el(app, "region.newTrip").exists {
+                app.swipeDown(velocity: .fast)
+                pause(0.6)
+            }
+            tab(app, "Geziler")
+            pause(1)
+            shot(app, "detail-after-delete")
+            let note = XCTAttachment(string: "app state \(app.state.rawValue); deleted trip's title still on screen: \(app.staticTexts["Kapadokya balonları"].exists)")
+            note.name = "T11-deleted-trip"
+            note.lifetime = .keepAlways
+            add(note)
+            XCTAssertEqual(app.state, .runningForeground, "The app isn't running after the trip was deleted")
+            XCTAssertFalse(app.staticTexts["Kapadokya balonları"].exists, "The deleted trip's detail is still open")
+        }
+        app.terminate()
+
+        // Empty trips: tapping the explanation text must not open anything.
+        app = launch(["-initialTab", "trips"])
+        pause(1.2)
+        shot(app, "trips-empty")
+        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Haritada bir yere'")).firstMatch
+        if tap(text) {
+            pause(1.2)
+            shot(app, "trips-empty-after-text-tap")
+            XCTAssertFalse(el(app, "editor.save").exists, "Tapping the empty-state text opened the trip editor")
+            XCTAssertFalse(app.staticTexts["Gezilerini bul"].exists, "Tapping the empty-state text opened auto-import")
+        }
+        app.terminate()
+
+        // Sign out from the profile, sign up again: the profile shows the new name.
+        app = launch(["-seedDemoData", "-initialTab", "settings"])
+        tap(el(app, "settings.profile"))
+        pause(1)
+        tap(el(app, "profile.signOut"))
+        pause(0.6)
+        let confirm = app.sheets.buttons["Çıkış yap"].exists
+            ? app.sheets.buttons["Çıkış yap"] : app.buttons.matching(identifier: "Çıkış yap").element(boundBy: 1)
+        if confirm.exists { confirm.tap() }
+        let name = el(app, "welcome.name")
+        if name.waitForExistence(timeout: 8) {
+            name.tap()
+            name.typeText("Ali Kaya")
+            app.swipeDown()
+            pause(0.5)
+            tap(el(app, "welcome.continue"))
+            pause(1)
+            if el(app, "welcome.homeContinue").exists && !el(app, "welcome.homeContinue").isEnabled {
+                tap(app.staticTexts["İzmir"])
+            }
+            tap(el(app, "welcome.homeContinue"))
+            pause(1)
+            // A returning user may skip the photos step.
+            if el(app, "welcome.manual").waitForExistence(timeout: 2) { el(app, "welcome.manual").tap() }
+            pause(1.5)
+        }
+        shot(app, "after-sign-in-again")
+        let field = el(app, "profile.name")
+        let shown = (field.exists ? field.value as? String : nil) ?? "(no profile screen)"
+        let note = XCTAttachment(string: "After signing in again as Ali Kaya the screen shows: \(shown)")
+        note.name = "T11-profile-after-sign-in"
+        note.lifetime = .keepAlways
+        add(note)
+        if field.exists { XCTAssertEqual(field.value as? String, "Ali Kaya", "The profile still shows the old name") }
+    }
+
+    // MARK: T12 – checks for the fixes: Kaydet tapped twice at normal speed, the cover of copied photos, an emptied
+    // profile name, a trip page open while everything is deleted, the scan sheet, "Haritada gör" from another tab
+
+    func testT12FixChecks() {
+        thread = "T12"
+        // Kaydet, then Kaydet again a quarter second later: one trip.
+        var app = launch(["-seedDemoData", "-initialTab", "map"])
+        tap(el(app, "map.search"))
+        let search = app.searchFields.firstMatch
+        tap(search)
+        search.typeText("igdir")
+        pause()
+        tap(el(app, "region.TR-76"))
+        pause(1.2)
+        tap(el(app, "region.newTrip"))
+        let title = el(app, "editor.title")
+        if tap(title) {
+            title.typeText("Iki dokunus")
+            // A screen coordinate, not the button: the second tap must land even if the editor is already closing.
+            let frame = el(app, "editor.save").frame
+            let save = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+            save.tap()
+            Thread.sleep(forTimeInterval: 0.25)
+            save.tap() // usually lands on whatever is under Kaydet once the editor has closed
+            pause(1.5)
+            shot(app, "two-taps")
+            tab(app, "Geziler")
+            pause(1)
+            shot(app, "two-taps-trips")
+            let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Iki dokunus'")).count
+            let note = XCTAttachment(string: "Trip rows titled 'Iki dokunus' after two taps on Kaydet: \(rows)")
+            note.name = "T12-two-taps-count"
+            note.lifetime = .keepAlways
+            add(note)
+            XCTAssertEqual(rows, 1, "Two taps on Kaydet didn't save exactly one trip")
+        }
+        app.terminate()
+
+        // Copied photos (no library reference): choosing another cover changes the header.
+        app = launch(["-seedDemoData", "-seedPhotos", "-initialTab", "trips", "-openTrip"])
+        pause(2)
+        shot(app, "cover-before")
+        let second = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Fotoğraf,'")).element(boundBy: 1)
+        reveal(second, in: app)
+        if second.exists {
+            second.press(forDuration: 1.0)
+            if tap(app.buttons["Kapak fotoğrafı yap"]) {
+                pause(1)
+                app.swipeDown()
+                pause(1)
+                shot(app, "cover-after")
+            }
+        }
+        app.terminate()
+
+        // Emptying the profile name and leaving the field keeps the old name, not its last letter.
+        app = launch(["-seedDemoData", "-initialTab", "settings"])
+        tap(el(app, "settings.profile"))
+        pause(1)
+        let field = el(app, "profile.name")
+        if tap(field) {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30))
+            pause(0.5)
+            shot(app, "name-emptied")
+            app.swipeDown()
+            pause(1)
+            shot(app, "name-after-leaving-field")
+            let value = field.value as? String ?? ""
+            let note = XCTAttachment(string: "name field after emptying it and leaving: '\(value)'")
+            note.name = "T12-emptied-name"
+            note.lifetime = .keepAlways
+            add(note)
+            XCTAssertEqual(value, "Deniz Yılmaz", "An emptied name field didn't go back to the saved name")
+        }
+        app.terminate()
+
+        // A trip page open in Geziler while "Tüm gezileri ve işaretleri sil" runs in Ayarlar.
+        app = launch(["-seedDemoData", "-initialTab", "trips"])
+        let kapadokya = app.staticTexts["Kapadokya balonları"]
+        reveal(kapadokya, in: app)
+        if tap(kapadokya) {
+            pause(1.2)
+            tab(app, "Ayarlar")
+            let reset = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tüm gezileri'")).firstMatch
+            reveal(reset, in: app)
+            tap(reset)
+            pause(0.6)
+            tap(app.buttons["Tümünü sil"])
+            pause(1)
+            tab(app, "Geziler")
+            pause(1.2)
+            shot(app, "detail-after-delete-everything")
+            XCTAssertEqual(app.state, .runningForeground, "The app isn't running after deleting everything")
+            XCTAssertFalse(app.staticTexts["Kapadokya balonları"].exists, "The deleted trip's page is still open")
+        }
+        app.terminate()
+
+        // A trip page open on the map tab, then the scan: its results survive a swipe down, and
+        // "Haritada gör" lands on the map itself.
+        app = launch(["-seedDemoData", "-initialTab", "map"])
+        pause(1.5)
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Mardin'")).firstMatch
+        if tap(card) {
+            pause(1.2)
+            shot(app, "map-tab-trip-page")
+        }
+        tab(app, "Ayarlar")
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'gezileri bul'")).firstMatch)
+        pause(1)
+        tap(el(app, "autoImport.start"))
+        let apply = el(app, "autoImport.apply")
+        if apply.waitForExistence(timeout: 40) {
+            pause(1)
+            slowDragDown(from: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)), by: 500)
+            pause(1.2)
+            shot(app, "results-after-swipe-down")
+            XCTAssertTrue(apply.exists, "Swiping down closed the scan results")
+            apply.tap()
+            pause(1.5)
+            tap(app.buttons["Haritada gör"])
+            pause(2)
+            shot(app, "after-show-on-map")
+            XCTAssertTrue(el(app, "map.search").exists, "\"Haritada gör\" didn't land on the map itself")
+        } else {
+            shot(app, "scan-no-results")
+        }
+    }
 }

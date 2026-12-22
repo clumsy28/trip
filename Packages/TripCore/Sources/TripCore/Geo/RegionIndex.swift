@@ -87,11 +87,20 @@ public final class RegionResolver {
                 return RegionRef(packID: index.pack.id, regionID: region.id)
             }
         }
+        // Just off a coast (harbours, beaches, boats): the closest region of any pack, so a photo in Kos harbour
+        // goes to Greece rather than to the first pack's nearest province across the strait.
+        var best: (index: RegionIndex, region: MapRegion, distanceKm: Double)?
         for index in indexes {
-            if let hit = index.nearestRegion(to: p, maxDistanceKm: coastToleranceKm) {
-                return RegionRef(packID: index.pack.id, regionID: hit.region.id)
+            if let hit = index.nearestRegion(to: p, maxDistanceKm: coastToleranceKm),
+               hit.distanceKm < (best?.distanceKm ?? .infinity) {
+                best = (index, hit.region, hit.distanceKm)
             }
         }
-        return nil
+        guard let best else { return nil }
+        if let sub = indexes.first(where: { $0.pack.parentRegionID == best.region.id && $0.pack.id != best.index.pack.id }),
+           let hit = sub.nearestRegion(to: p, maxDistanceKm: 50) {
+            return RegionRef(packID: sub.pack.id, regionID: hit.region.id)
+        }
+        return RegionRef(packID: best.index.pack.id, regionID: best.region.id)
     }
 }
