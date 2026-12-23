@@ -98,8 +98,7 @@ struct ProfileScreen: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .scrollDismissesKeyboard(.immediately)
-        .swipeDownDismissesKeyboard()
+        .pullDownDismissesKeyboard()
         .background(Theme.background)
         .navigationTitle("Profil")
         .navigationBarTitleDisplayMode(.inline)

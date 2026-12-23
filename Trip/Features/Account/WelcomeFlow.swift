@@ -58,29 +58,40 @@ struct WelcomeFlow: View {
                            removal: .move(edge: .leading).combined(with: .opacity))
     }
 
-    /// One step: scrollable content (scrolling down dismisses the keyboard) with the actions pinned above
-    /// the keyboard / home indicator. Content is vertically centred when it fits.
+    /// One step: scrollable content with the actions pinned above the keyboard / home indicator. Content is
+    /// vertically centred when it fits and always stretches under the finger. When the keyboard comes up, the
+    /// page scrolls the view with id `keepInView` (the name card) to right above the button, so the map slides
+    /// up out of the way, and it comes back as the keyboard goes down: nothing is added or removed, so nothing
+    /// jumps. Scrolling up keeps the keyboard; a pull down closes it when the finger lifts.
     private func stepPage<Content: View, Actions: View>(
+        keepInView: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions
     ) -> some View {
         let content = content()
         let actions = actions()
         return GeometryReader { geo in
-            ScrollView {
-                content
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height - actionsHeight))
-            }
-            .scrollDismissesKeyboard(.immediately)
-            .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                actions
-                    .padding(.horizontal, 24)
-                    .padding(.top, 10)
-                    .padding(.bottom, 8)
-                    .background(Theme.background)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    content
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height - actionsHeight))
+                }
+                .pullDownDismissesKeyboard()
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    actions
+                        .padding(.horizontal, 24)
+                        .padding(.top, 10)
+                        .padding(.bottom, 8)
+                        .background(Theme.background)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
+                }
+                // The page only gets shorter when the keyboard comes up. (`defaultScrollAnchor(.bottom, for:
+                // .sizeChanges)` did this only if the page had been scrolled before.)
+                .onChange(of: geo.size.height) { old, new in
+                    guard new < old, let keepInView else { return }
+                    withMotion { proxy.scrollTo(keepInView, anchor: .bottom) }
+                }
             }
         }
         .transition(stepTransition)
@@ -142,15 +153,13 @@ struct WelcomeFlow: View {
     private var isReturningUser: Bool { !trips.isEmpty }
 
     private var nameStep: some View {
-        stepPage {
+        stepPage(keepInView: "welcome.nameCard") {
             VStack(spacing: 24) {
-                // While typing, the map steps aside so the name card and avatar row stay above the button.
-                if !nameFocused {
-                    PaintingMapPreview()
-                        .frame(height: 170)
-                        .padding(.horizontal, 8)
-                        .motionTransition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
-                }
+                // Stays while typing: the page scrolls it up out of the way instead (see stepPage). Folding it
+                // away made the page jump when the keyboard came up and again when it went down.
+                PaintingMapPreview()
+                    .frame(height: 170)
+                    .padding(.horizontal, 8)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(isReturningUser ? "Profilini oluştur" : "Trip'e hoş geldin")
@@ -184,12 +193,12 @@ struct WelcomeFlow: View {
                 }
                 .padding(16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .id("welcome.nameCard")
 
                 // At accessibility sizes the note scrolls with the content: pinned under the button it took
                 // four lines of the little room left for the name field.
                 if dynamicTypeSize.isAccessibilitySize { lockNote }
             }
-            .motionAnimation(Motion.standard, value: nameFocused)
         } actions: {
             VStack(spacing: 10) {
                 primaryButton(isReturningUser ? "Devam" : "Hesabımı oluştur", identifier: "welcome.continue",

@@ -176,6 +176,42 @@ final class MotionWalkthrough: XCTestCase {
         step("welcome-finish", settle: 2) { el(app, "welcome.manual").tap() }
     }
 
+    /// The sign-up page has to feel loose under the finger: it stretches when pulled (even when everything fits),
+    /// scrolling with the keyboard up keeps the keyboard, and only a pull down closes it, after the finger lifts,
+    /// without the page jumping. Each drag is slow and holds before lifting, so the frames show what follows the
+    /// finger and what moves on its own.
+    func testM11WelcomeKeyboard() {
+        let app = launch(["-showWelcome"])
+        let name = el(app, "welcome.name")
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        pause(3)
+        let window = app.windows.firstMatch
+        func drag(from: CGFloat, to: CGFloat, hold: Double = 0.6) {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.1,
+                       thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                       withVelocity: .slow, thenHoldForDuration: hold)
+        }
+        step("welcome-stretch-closed", settle: 1.6) { drag(from: 0.3, to: 0.5) }
+        step("welcome-focus-name", settle: 1.6) { name.tap() }
+        name.typeText("Elif")
+        pause(0.8)
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.exists, "No keyboard after tapping the name")
+        let button = el(app, "welcome.continue")
+        XCTAssertLessThanOrEqual(button.frame.maxY, keyboard.frame.minY + 1, "The button is under the keyboard")
+        XCTAssertLessThanOrEqual(name.frame.maxY, button.frame.minY, "The name field is behind the button")
+        XCTAssertGreaterThan(name.frame.minY, 0, "The name field scrolled off the top")
+        if !(ProcessInfo.processInfo.environment["TRIP_MOTION_ARGS"] ?? "").contains("Accessibility") {
+            XCTAssertLessThanOrEqual(app.buttons["✈️"].frame.maxY, button.frame.minY, "The avatar row is behind the button")
+        }
+        step("welcome-drag-up-keyboard", settle: 1.6) { drag(from: 0.45, to: 0.2) }
+        XCTAssertTrue(keyboard.exists, "Scrolling up closed the keyboard")
+        step("welcome-drag-down-keyboard", settle: 2) { drag(from: 0.15, to: 0.45, hold: 1.0) }
+        XCTAssertFalse(keyboard.exists, "Pulling down didn't close the keyboard")
+        step("welcome-stretch-after", settle: 1.6) { drag(from: 0.3, to: 0.5) }
+    }
+
     /// The zoom transition gives the viewer the system's interactive dismiss; the photo's own pinch-to-zoom must
     /// still win. Needs the simulator's geotagged test photos (İzmir trip).
     func testM8ViewerGestures() throws {

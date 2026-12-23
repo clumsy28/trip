@@ -140,8 +140,7 @@ struct TripEditorView: View {
                     }
                 }
             }
-            .scrollDismissesKeyboard(.immediately)
-            .swipeDownDismissesKeyboard(excluding: notesFrame)
+            .pullDownDismissesKeyboard(excluding: notesFrame)
             // A swipe that was meant to close the keyboard must never throw away what was typed.
             .interactiveDismissDisabled(hasChanges)
             .navigationTitle(isEditing ? "Geziyi düzenle" : "Yeni gezi")

@@ -196,9 +196,21 @@ extension View {
                 if let excluded, excluded.insetBy(dx: 0, dy: -16).contains(value.startLocation) { return }
                 let dy = value.translation.height
                 guard dy > 30, dy > abs(value.translation.width) * 1.5 else { return }
+                // Pulled down, then pushed back up before lifting: the user changed their mind. A pull that pauses
+                // before lifting (no speed at all) still closes.
+                guard value.velocity.height > -150 else { return }
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
         )
+    }
+
+    /// Forms (sign-up, profile, trip editor): the keyboard stays while the page is scrolled up or around, and a
+    /// pull down closes it once the finger lifts; dragged into the keyboard, the keyboard follows the finger.
+    /// `.immediately` closed it on the first move in any direction, so the page couldn't be looked around with
+    /// the keyboard up. Search lists keep `.immediately`: there, scrolling means looking at the results.
+    func pullDownDismissesKeyboard(excluding excluded: CGRect? = nil) -> some View {
+        scrollDismissesKeyboard(.interactively)
+            .swipeDownDismissesKeyboard(excluding: excluded)
     }
 }
 
